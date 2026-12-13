@@ -38,9 +38,28 @@ if ($Filtro -ne "*") { return }
 $atteso = Join-Path $qui "atteso.txt"
 if ($Aggiorna) { Set-Content -Path $atteso -Value $righe -Encoding UTF8; "OK: atteso.txt riscritto"; return }
 if (-not (Test-Path $atteso)) { "ATTENZIONE: manca atteso.txt: controlla il risultato e rilancia con -Aggiorna"; return }
-$d = Compare-Object (Get-Content $atteso -Encoding UTF8) $righe
-if (-not $d) { "OK: uguale all'atteso" } else {
-    "ERRORE: diverso dall'atteso (<= atteso, => adesso):"
-    $d | ForEach-Object { "  " + $_.SideIndicator + " " + $_.InputObject }
+# geometrie, operazioni e avvisi devono essere uguali; le lunghezze dei percorsi possono cambiare di poco tra una
+# versione di Alphacam e l'altra (2020.0 contro 2020.1: 4 mm di contorno in ogni pezzo): tolleranza 1%, minimo 20 mm
+function Lunghezze-Vicine([string]$a, [string]$b) {
+    $na = [regex]::Matches($a, '\d+') | ForEach-Object { [double]$_.Value }
+    $nb = [regex]::Matches($b, '\d+') | ForEach-Object { [double]$_.Value }
+    if ($na.Count -ne $nb.Count) { return $false }
+    for ($i = 0; $i -lt $na.Count; $i++) { if ([math]::Abs($na[$i] - $nb[$i]) -gt [math]::Max(20, 0.01 * $na[$i])) { return $false } }
+    $true
+}
+$att = @(Get-Content $atteso -Encoding UTF8 | ForEach-Object { $_.TrimStart([char]0xFEFF) })
+$diverse = @(); $vicine = 0
+if ($att.Count -ne $righe.Count) { $diverse += "  numero di righe: atteso " + $att.Count + ", adesso " + $righe.Count }
+else {
+    for ($i = 0; $i -lt $att.Count; $i++) {
+        if ($att[$i] -ceq $righe[$i]) { continue }
+        if ($att[$i] -match '^\s+percorsi ' -and $righe[$i] -match '^\s+percorsi ' -and (Lunghezze-Vicine $att[$i] $righe[$i])) { $vicine++; continue }
+        $diverse += "  riga " + ($i + 1) + ":"; $diverse += "    atteso: " + $att[$i]; $diverse += "    adesso: " + $righe[$i]
+    }
+}
+if ($diverse.Count -eq 0) { "OK: uguale all'atteso" + $(if ($vicine) { " (lunghezze dei percorsi diverse di poco in $vicine righe: versione di Alphacam)" } else { "" }) }
+else {
+    "ERRORE: diverso dall'atteso:"
+    $diverse
     exit 1
 }
