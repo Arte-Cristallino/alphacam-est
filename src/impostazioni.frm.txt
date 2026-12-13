@@ -1,0 +1,165 @@
+form impostazioni  (descrizione generata da 'acam esporta': non si modifica, il disegno del form resta nel .arb)
+  Caption = inpostazioni
+  Width = 606
+  Height = 353.25
+  MultiPage1  (IMultiPage) dentro impostazioni  pos 6,6 dim 582x270
+  OPERAZIONI_TAB  (IMultiPage) dentro OPERAZIONI  pos 0,42 dim 582x210
+  Label1  (ILabelControl) dentro PROFILO  caption='PRIMA PASSATA :'  pos 12,18 dim 96x18
+  LAMINATO  (IMdcOptionButton) dentro OPERAZIONI  caption='LAMINATO'  pos 60,12 dim 83x20
+  NOBILITATO  (IMdcOptionButton) dentro OPERAZIONI  caption='NOBILITATO'  pos 216,12 dim 83x20
+  MASSELLO  (IMdcOptionButton) dentro OPERAZIONI  caption='MASSELLO'  pos 366,12 dim 83x20
+  Label3  (ILabelControl) dentro PROFILO  caption='CW:'  pos 108,42 dim 24x18
+  Esterno_CW1  (IMdcCheckBox) dentro PROFILO  pos 132,36 dim 20x26
+  Esterno_Offset1  (IMdcText) dentro PROFILO  pos 528,42 dim 36x16
+  Label4  (ILabelControl) dentro PROFILO  caption='OFFSET:'  pos 486,42 dim 42x18
+  Label5  (ILabelControl) dentro PROFILO  caption='SECONDA PASSATA :'  pos 12,72 dim 108x18
+  Esterno_Doppio  (IMdcCheckBox) dentro PROFILO  pos 120,66 dim 26x26
+  Label9  (ILabelControl) dentro SVUOTAMENTO  caption='PROFILO :'  pos 12,12 dim 54x18
+  Label11  (ILabelControl) dentro SVUOTAMENTO  caption='CW:'  pos 174,12 dim 24x18
+  Svuota_CW_Profilo  (IMdcCheckBox) dentro SVUOTAMENTO  pos 204,6 dim 26x26
+  Svuota_Entrata_CW  (IMdcCheckBox) dentro SVUOTAMENTO  pos 204,42 dim 26x26
+  Label12  (ILabelControl) dentro SVUOTAMENTO  caption='ENTRATA :'  pos 12,48 dim 60x18
+  Label14  (ILabelControl) dentro SVUOTAMENTO  caption='CW:'  pos 174,48 dim 24x18
+  Label15  (ILabelControl) dentro SVUOTAMENTO  caption='PASSATA1:'  pos 12,84 dim 60x18
+  Svuota1_CW  (IMdcCheckBox) dentro SVUOTAMENTO  pos 204,78 dim 26x26
+  Label17  (ILabelControl) dentro SVUOTAMENTO  caption='CW:'  pos 174,84 dim 24x18
+  Svuota2_CW  (IMdcCheckBox) dentro SVUOTAMENTO  pos 204,114 dim 26x26
+  Label18  (ILabelControl) dentro SVUOTAMENTO  caption='PASSATA2:'  pos 12,120 dim 60x18
+  Label20  (ILabelControl) dentro SVUOTAMENTO  caption='CW:'  pos 174,120 dim 24x18
+  Label21  (ILabelControl) dentro SVUOTAMENTO  caption='PASSATA3:'  pos 12,156 dim 60x18
+  Svuota3_CW  (IMdcCheckBox) dentro SVUOTAMENTO  pos 204,150 dim 26x26
+  Label23  (ILabelControl) dentro SVUOTAMENTO  caption='CW:'  pos 174,156 dim 24x18
+  Label24  (ILabelControl) dentro PROFILO  caption='SOTTO:'  pos 156,42 dim 42x18
+  Esterno_Sotto1  (IMdcText) dentro PROFILO  pos 198,42 dim 36x16
+  Salva_Impostazioni  (ICommandButton) dentro impostazioni  caption='SALVA IMPOSTAZIONI'  pos 336,288 dim 108x24
+  Estrai_Features  (ICommandButton) dentro impostazioni  caption='ESTRAI FEATURES'  pos 186,288 dim 96x24
+  Vai  (ICommandButton) dentro impostazioni  caption='VAI'  pos 48,288 dim 42x24
+  approssimazioni  (IOptionFrame) dentro FEATURES  caption='approssimazioni'  pos 12,12 dim 276x180
+  Label25  (ILabelControl) dentro approssimazioni  caption='ERRORE CORDALE:'  pos 18,18 dim 96x18
+  Errore_Cordale  (IMdcText) dentro approssimazioni  pos 198,18 dim 48x16
+  Label26  (ILabelControl) dentro approssimazioni  caption='RAGGIO MAX RACCORDO:'  pos 18,48 dim 144x18
+  Rmax  (IMdcText) dentro approssimazioni  pos 198,48 dim 48x16
+  Label27  (ILabelControl) dentro approssimazioni  caption='ERRORE LINEA:'  pos 18,78 dim 96x18
+  Errore_Linea  (IMdcText) dentro approssimazioni  pos 198,78 dim 48x16
+  Label28  (ILabelControl) dentro approssimazioni  caption='ERRORE FACETS:'  pos 18,108 dim 96x18
+  Errore_Facet  (IMdcText) dentro approssimazioni  pos 198,108 dim 48x16
+  Svuota_Profilo  (IMdcCombo) dentro SVUOTAMENTO  pos 78,12 dim 84x16
+  Svuota_Entrata  (IMdcCombo) dentro SVUOTAMENTO  pos 78,48 dim 84x16
+  Svuota1  (IMdcCombo) dentro SVUOTAMENTO  pos 78,84 dim 84x16
+  Svuota2  (IMdcCombo) dentro SVUOTAMENTO  pos 78,120 dim 84x16
+  Svuota3  (IMdcCombo) dentro SVUOTAMENTO  pos 78,156 dim 84x16
+  Esterno_Fresa1  (IMdcCombo) dentro PROFILO  pos 12,42 dim 84x16
+  NP_Profilo  (IMdcText) dentro SVUOTAMENTO  pos 252,12 dim 36x16
+  NP_Entrata  (IMdcText) dentro SVUOTAMENTO  pos 252,48 dim 36x16
+  NP1  (IMdcText) dentro SVUOTAMENTO  pos 252,84 dim 36x16
+  NP2  (IMdcText) dentro SVUOTAMENTO  pos 252,120 dim 36x16
+  NP3  (IMdcText) dentro SVUOTAMENTO  pos 252,156 dim 36x16
+  Label29  (ILabelControl) dentro SVUOTAMENTO  caption='NP:'  pos 228,12 dim 24x18
+  Label30  (ILabelControl) dentro SVUOTAMENTO  caption='NP:'  pos 228,48 dim 24x18
+  Label31  (ILabelControl) dentro SVUOTAMENTO  caption='NP:'  pos 228,84 dim 24x18
+  Label32  (ILabelControl) dentro SVUOTAMENTO  caption='NP:'  pos 228,120 dim 24x18
+  Label33  (ILabelControl) dentro SVUOTAMENTO  caption='NP:'  pos 228,156 dim 24x18
+  T1P  (IMdcText) dentro SVUOTAMENTO  pos 336,12 dim 36x16
+  T2P  (IMdcText) dentro SVUOTAMENTO  pos 420,12 dim 36x16
+  Label34  (ILabelControl) dentro SVUOTAMENTO  caption='PRF1:'  pos 300,12 dim 30x18
+  T1E  (IMdcText) dentro SVUOTAMENTO  pos 336,48 dim 36x16
+  T2E  (IMdcText) dentro SVUOTAMENTO  pos 420,48 dim 36x16
+  T1F1  (IMdcText) dentro SVUOTAMENTO  pos 336,84 dim 36x16
+  T2F1  (IMdcText) dentro SVUOTAMENTO  pos 420,84 dim 36x16
+  T1F2  (IMdcText) dentro SVUOTAMENTO  pos 336,120 dim 36x16
+  T2F2  (IMdcText) dentro SVUOTAMENTO  pos 420,120 dim 36x16
+  T1F3  (IMdcText) dentro SVUOTAMENTO  pos 336,156 dim 36x16
+  T2F3  (IMdcText) dentro SVUOTAMENTO  pos 420,156 dim 36x16
+  Errore_Area  (IMdcText) dentro approssimazioni  pos 198,138 dim 48x16
+  Label44  (ILabelControl) dentro approssimazioni  caption='ERRORE AREA:'  pos 18,138 dim 96x18
+  OFFP  (IMdcText) dentro SVUOTAMENTO  pos 504,12 dim 36x16
+  Label54  (ILabelControl) dentro SVUOTAMENTO  caption='OFF:'  pos 474,12 dim 24x18
+  Label56  (ILabelControl) dentro SVUOTAMENTO  caption='OFF:'  pos 474,84 dim 24x18
+  OFF1  (IMdcText) dentro SVUOTAMENTO  pos 504,84 dim 36x16
+  Label57  (ILabelControl) dentro SVUOTAMENTO  caption='OFF:'  pos 474,120 dim 24x18
+  OFF2  (IMdcText) dentro SVUOTAMENTO  pos 504,120 dim 36x16
+  Label58  (ILabelControl) dentro SVUOTAMENTO  caption='OFF:'  pos 474,156 dim 24x18
+  OFF3  (IMdcText) dentro SVUOTAMENTO  pos 504,156 dim 36x16
+  Label59  (ILabelControl) dentro SVUOTAMENTO  caption='OFF:'  pos 474,48 dim 24x18
+  OFFE  (IMdcText) dentro SVUOTAMENTO  pos 504,48 dim 36x16
+  Interno_Sotto1  (IMdcText) dentro Page1  pos 198,42 dim 36x16
+  Label47  (ILabelControl) dentro Page1  caption='CW:'  pos 108,42 dim 24x18
+  Interno_CW1  (IMdcCheckBox) dentro Page1  pos 132,36 dim 16x26
+  Interno_Offset1  (IMdcText) dentro Page1  pos 528,42 dim 36x16
+  Label48  (ILabelControl) dentro Page1  caption='OFFSET:'  pos 486,42 dim 42x18
+  Label53  (ILabelControl) dentro Page1  caption='SOTTO:'  pos 156,42 dim 42x18
+  Interno_Fresa1  (IMdcCombo) dentro Page1  pos 12,42 dim 84x16
+  NP_Interno1  (IMdcText) dentro Page1  pos 270,42 dim 36x16
+  Label60  (ILabelControl) dentro Page1  caption='NP:'  pos 246,42 dim 24x18
+  T1I1  (IMdcText) dentro Page1  pos 354,42 dim 36x16
+  Label61  (ILabelControl) dentro Page1  caption='PRF1:'  pos 318,42 dim 36x18
+  T2I1  (IMdcText) dentro Page1  pos 438,42 dim 36x16
+  Label62  (ILabelControl) dentro Page1  caption='PRF2:'  pos 402,42 dim 30x18
+  Label63  (ILabelControl) dentro Page1  caption='PRIMA PASSATA :'  pos 12,18 dim 96x18
+  Label64  (ILabelControl) dentro Page1  caption='SECONDA PASSATA :'  pos 12,96 dim 114x18
+  Label65  (ILabelControl) dentro Page1  caption='SOTTO:'  pos 156,120 dim 42x18
+  Interno_Sotto2  (IMdcText) dentro Page1  pos 198,120 dim 36x16
+  Label66  (ILabelControl) dentro Page1  caption='CW:'  pos 108,120 dim 24x18
+  Interno_CW2  (IMdcCheckBox) dentro Page1  pos 132,114 dim 16x26
+  Interno_Offset2  (IMdcText) dentro Page1  pos 528,120 dim 36x16
+  Label67  (ILabelControl) dentro Page1  caption='OFFSET:'  pos 486,120 dim 42x18
+  Interno_Fresa2  (IMdcCombo) dentro Page1  pos 12,120 dim 84x16
+  NP_Interno2  (IMdcText) dentro Page1  pos 270,120 dim 36x16
+  Label68  (ILabelControl) dentro Page1  caption='NP:'  pos 246,120 dim 24x18
+  T1I2  (IMdcText) dentro Page1  pos 354,120 dim 36x16
+  Label69  (ILabelControl) dentro Page1  caption='PRF1:'  pos 318,120 dim 36x18
+  T2I2  (IMdcText) dentro Page1  pos 438,120 dim 36x16
+  Label70  (ILabelControl) dentro Page1  caption='PRF2:'  pos 402,120 dim 30x18
+  Interno_Doppio  (IMdcCheckBox) dentro Page1  pos 120,90 dim 14x26
+  Label72  (ILabelControl) dentro PROFILO  caption='NP:'  pos 246,42 dim 24x18
+  NP_Esterno1  (IMdcText) dentro PROFILO  pos 270,42 dim 36x16
+  T1E1  (IMdcText) dentro PROFILO  pos 354,42 dim 36x16
+  T2E1  (IMdcText) dentro PROFILO  pos 438,42 dim 36x16
+  Label76  (ILabelControl) dentro PROFILO  caption='CW:'  pos 108,96 dim 24x18
+  Esterno_CW2  (IMdcCheckBox) dentro PROFILO  pos 132,90 dim 20x26
+  Esterno_Offset2  (IMdcText) dentro PROFILO  pos 528,96 dim 36x16
+  Label77  (ILabelControl) dentro PROFILO  caption='OFFSET:'  pos 486,96 dim 42x18
+  Label78  (ILabelControl) dentro PROFILO  caption='SOTTO:'  pos 156,96 dim 42x18
+  Esterno_Sotto2  (IMdcText) dentro PROFILO  pos 198,96 dim 36x16
+  Esterno_Fresa2  (IMdcCombo) dentro PROFILO  pos 12,96 dim 84x16
+  Label79  (ILabelControl) dentro PROFILO  caption='NP:'  pos 246,96 dim 24x18
+  NP_Esterno2  (IMdcText) dentro PROFILO  pos 270,96 dim 36x16
+  T1E2  (IMdcText) dentro PROFILO  pos 354,96 dim 36x16
+  T2E2  (IMdcText) dentro PROFILO  pos 438,96 dim 36x16
+  Label82  (ILabelControl) dentro PROFILO  caption='PRF1:'  pos 318,42 dim 36x18
+  Label83  (ILabelControl) dentro PROFILO  caption='PRF2:'  pos 402,96 dim 36x18
+  Label84  (ILabelControl) dentro PROFILO  caption='PRF2:'  pos 402,42 dim 36x18
+  Label85  (ILabelControl) dentro PROFILO  caption='PRF1:'  pos 318,96 dim 36x18
+  Label86  (ILabelControl) dentro SVUOTAMENTO  caption='PRF1:'  pos 300,48 dim 30x18
+  Label87  (ILabelControl) dentro SVUOTAMENTO  caption='PRF1:'  pos 300,84 dim 30x18
+  Label88  (ILabelControl) dentro SVUOTAMENTO  caption='PRF1:'  pos 300,120 dim 30x18
+  Label89  (ILabelControl) dentro SVUOTAMENTO  caption='PRF1:'  pos 300,156 dim 30x18
+  Label90  (ILabelControl) dentro SVUOTAMENTO  caption='PRF2:'  pos 384,12 dim 30x18
+  Label91  (ILabelControl) dentro SVUOTAMENTO  caption='PRF2:'  pos 384,48 dim 30x18
+  Label92  (ILabelControl) dentro SVUOTAMENTO  caption='PRF2:'  pos 384,84 dim 30x18
+  Label93  (ILabelControl) dentro SVUOTAMENTO  caption='PRF2:'  pos 384,120 dim 30x18
+  Label94  (ILabelControl) dentro SVUOTAMENTO  caption='PRF2:'  pos 384,156 dim 30x18
+  Riordina  (IMdcCheckBox) dentro impostazioni  pos 546,288 dim 26x23
+  Label95  (ILabelControl) dentro impostazioni  caption='ORDINA'  pos 498,294 dim 42x12
+  Squadra  (IMdcCheckBox) dentro Frame1  pos 84,18 dim 18x17
+  Label96  (ILabelControl) dentro Frame1  caption='ON / OFF:'  pos 12,18 dim 54x18
+  Label97  (ILabelControl) dentro Frame1  caption='OFFSET:'  pos 12,78 dim 48x18
+  Squadra_Offset  (IMdcText) dentro Frame1  pos 84,78 dim 36x16
+  Squadra_Pretaglio  (IMdcCheckBox) dentro Frame1  pos 84,48 dim 18x17
+  Label98  (ILabelControl) dentro Frame1  caption='PRETAGLIO:'  pos 12,48 dim 72x18
+  Frame1  (IOptionFrame) dentro Page2  caption='Squadratura'  pos 24,18 dim 150x120
+  Esterno_Triplo  (IMdcCheckBox) dentro PROFILO  pos 120,120 dim 26x26
+  Label99  (ILabelControl) dentro PROFILO  caption='TERZA PASSATA :'  pos 12,126 dim 108x18
+  Esterno_Fresa3  (IMdcCombo) dentro PROFILO  pos 12,150 dim 84x16
+  Label100  (ILabelControl) dentro PROFILO  caption='CW:'  pos 108,150 dim 24x18
+  Esterno_CW3  (IMdcCheckBox) dentro PROFILO  pos 132,144 dim 20x26
+  Label101  (ILabelControl) dentro PROFILO  caption='SOTTO:'  pos 156,150 dim 42x18
+  Esterno_Sotto3  (IMdcText) dentro PROFILO  pos 198,150 dim 36x16
+  Label102  (ILabelControl) dentro PROFILO  caption='NP:'  pos 246,150 dim 24x18
+  Label103  (ILabelControl) dentro PROFILO  caption='PRF1:'  pos 318,150 dim 36x18
+  T1E3  (IMdcText) dentro PROFILO  pos 354,150 dim 36x16
+  Label104  (ILabelControl) dentro PROFILO  caption='PRF2:'  pos 402,150 dim 36x18
+  T2E3  (IMdcText) dentro PROFILO  pos 438,150 dim 36x16
+  Label105  (ILabelControl) dentro PROFILO  caption='OFFSET:'  pos 486,150 dim 42x18
+  Esterno_Offset3  (IMdcText) dentro PROFILO  pos 528,150 dim 36x16
+  NP_Esterno3  (IMdcText) dentro PROFILO  pos 270,150 dim 36x16

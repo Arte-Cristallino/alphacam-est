@@ -1,0 +1,7 @@
+form Pulisci  (descrizione generata da 'acam esporta': non si modifica, il disegno del form resta nel .arb)
+  Caption = pulisci
+  Width = 300
+  Height = 101.25
+  Label1  (ILabelControl) dentro Pulisci  caption='eliminare geometrie e percorsi utensilinel disegno ?'  pos 18,12 dim 264x18
+  SI  (ICommandButton) dentro Pulisci  caption='SI'  pos 66,36 dim 54x24
+  NO  (ICommandButton) dentro Pulisci  caption='NO'  pos 156,36 dim 54x24

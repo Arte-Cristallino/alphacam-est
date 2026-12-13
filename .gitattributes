@@ -1,0 +1,3 @@
+*.arb binary
+*.art binary
+src/** text eol=crlf
