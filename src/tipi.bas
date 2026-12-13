@@ -93,6 +93,10 @@ Public Type infoLAMA
     Pretaglio As Boolean
 End Type
 
+'---------------- informazioni svasature --------------------------'
+Public Type infoSVASA
+    Fsvasa As String   'fresa a punta (V) per le svasature; vuoto = non lavorarle, solo avviso
+End Type
 '---------------- informazioni features --------------------------'
 Public Type infoFEATURES
     cordErr As Double
@@ -110,6 +114,7 @@ Public Type INFORMAZIONI
     FORO_info As infoFORO
     LAMA_info As infoLAMA
     FEATURE_info As infoFEATURES
+    SVASA_info As infoSVASA
 End Type
 
 '----------------- impostazioni generali ---------------------'

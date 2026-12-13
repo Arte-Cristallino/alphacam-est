@@ -42,65 +42,63 @@ Public Function assegna(ByRef drw As Drawing, ByRef SOLID As SolidPart, ByRef My
             
         '------ SVUOTA ------------------------------'
         ElseIf lyr.Name = "SVUOTA" Then
-            
-            'dict dove salvo coppie parent-child
-            Dim dict As Object: Set dict = CreateObject("Scripting.Dictionary")
-        
-            'assegno parent a geometrie --> faccio in due step perche riuso dopo
+            'profili uno dentro l'altro: il genitore di un profilo e' il piu' piccolo che lo contiene.
+            'I figli con lo stesso fondo del genitore sono isole (restano in piedi, tutte insieme);
+            'i figli piu' profondi sono tasche a parte, svuotate nel loro giro (il genitore si svuota intero).
+            'Prima elenco i profili: svuotare aggiunge geometrie al layer mentre lo scorro
+            'in ordine dall'alto in basso: dentro un'operazione i percorsi vanno nell'ordine in cui li creo, e una tasca
+            'sul fondo di un'altra deve venire dopo (le sue passate partono da quel fondo)
+            Dim tasche As Paths: Set tasche = drw.CreatePathCollection
+            Dim inOrdine() As path, nT As Long, jT As Long
+            nT = 0
             For Each p In lyr.Geometries
-                setParent p, lyr, dict
+                ReDim Preserve inOrdine(nT)
+                jT = nT
+                Do While jT > 0
+                    If inOrdine(jT - 1).Attribute("LicomUKDMBGeoZLevelTop") >= p.Attribute("LicomUKDMBGeoZLevelTop") Then Exit Do
+                    Set inOrdine(jT) = inOrdine(jT - 1)
+                    jT = jT - 1
+                Loop
+                Set inOrdine(jT) = p
+                nT = nT + 1
             Next p
-            
-            'assegno lavorazioni su base relazione parent-child
-            Dim parent As path: Set parent = Nothing
-            
-            'ciclo su geometrie e assegno lavorazioni
-            For Each p In lyr.Geometries
-            
-                'trovo parent
-                Set parent = getParent(p, dict)
-                
-                '404 parent not found
-                If parent Is Nothing Then
-                    'svuotamento singolo lo eseguo normale (non ha child)
-                    If p.Attribute("child") <> 1 Then
-                        svuota drw, p, INFO.SVUOTA_info, bag
-                    End If
-                'parent trovato
-                Else
-                    'svuoto solo tra parent e child
-                    If parent.Attribute("LicomUKDMBGeoZLevelBottom") = p.Attribute("LicomUKDMBGeoZLevelBottom") And _
-                       parent.Attribute("LicomUKDMBGeoZLevelTop") = p.Attribute("LicomUKDMBGeoZLevelTop") Then
-                       svuota drw, parent, INFO.SVUOTA_info, bag, p
-                    'svuoto tutto parent tanto child e piu basso
-                    ElseIf parent.Attribute("LicomUKDMBGeoZLevelBottom") >= p.Attribute("LicomUKDMBGeoZLevelTop") Then
-                        svuota drw, parent, INFO.SVUOTA_info, bag, Nothing
-                        'svuoto solo se ultimo percorso, senno passo rogne a child
-                        If p.Attribute("child") <> 1 Then
-                            svuota drw, p, INFO.SVUOTA_info, bag, Nothing
+            For jT = 0 To nT - 1
+                tasche.Add inOrdine(jT)
+            Next jT
+            Dim padri As Object: Set padri = CreateObject("Scripting.Dictionary")
+            For Each p In tasche
+                setParent p, tasche, padri
+            Next p
+            Dim isole As Paths, q As path
+            For Each p In tasche
+                If Not isola(p, padri) Then
+                    Set isole = drw.CreatePathCollection
+                    For Each q In tasche
+                        If padri.Exists(q.Name) Then
+                            If padri(q.Name).IsSame(p) And isola(q, padri) Then isole.Add q
                         End If
-                    'svuoto solo tra parent e child + svuotamento complementare child
-                    ElseIf parent.Attribute("LicomUKDMBGeoZLevelBottom") < p.Attribute("LicomUKDMBGeoZLevelTop") Then
-                        svuota drw, parent, INFO.SVUOTA_info, bag, p
-                        Dim tmpTop As Double: tmpTop = p.Attribute("LicomUKDMBGeoZLevelTop")
-                        Dim tmpBottom As Double: tmpBottom = p.Attribute("LicomUKDMBGeoZLevelBottom")
-                        p.Attribute("LicomUKDMBGeoZLevelBottom") = p.Attribute("LicomUKDMBGeoZLevelTop")
-                        p.Attribute("LicomUKDMBGeoZLevelTop") = 0#
-                        svuota drw, parent, INFO.SVUOTA_info, bag, Nothing
-                        p.Attribute("LicomUKDMBGeoZLevelBottom") = tmpBottom
-                        p.Attribute("LicomUKDMBGeoZLevelTop") = tmpTop
-                    End If
+                    Next q
+                    svuotaConIsole drw, p, isole, INFO.SVUOTA_info, bag
                 End If
-                
             Next p
-            
+        '-------- SVASA: affondo al centro con la fresa a V, se l'angolo e' quello giusto e sotto c'e' il foro ------'
+        ElseIf lyr.Name = "SVASA" Then
+            Dim motivo As String
+            For Each p In lyr.Geometries
+                motivo = svasa(drw, p, INFO.SVASA_info, bag)
+                If motivo <> "" Then
+                    AVVISI = AVVISI & "SVASA D" & num(2 * p.Elements(1).Radius) & " in X" & num(p.Elements(1).CenterXG) & " Y" & num(p.Elements(1).CenterYG) & _
+                             " profonda " & num(p.Attribute("LicomUKDMBGeoZLevelTop") - p.Attribute("LicomUKDMBGeoZLevelBottom")) & ": non lavorata (" & motivo & ")" & vbNewLine
+                End If
+            Next p
+        '-------- SMUSSO: parete inclinata lungo un profilo qualunque, non la lavoro, lo dico ------'
+        ElseIf lyr.Name = "SMUSSO" Then
+            For Each p In lyr.Geometries
+                AVVISI = AVVISI & "SMUSSO su un profilo di " & p.Elements.Count & " elementi che passa per X" & num(p.Elements(1).StartXG) & " Y" & num(p.Elements(1).StartYG) & _
+                         ", profondo " & num(p.Attribute("LicomUKDMBGeoZLevelTop") - p.Attribute("LicomUKDMBGeoZLevelBottom")) & ": non lavorato (gli smussi lungo un profilo non si fanno da qui)" & vbNewLine
+            Next p
         '-------- FORI ------------------------------'
-                 '-------- SVASA -----------------------------
-         ElseIf lyr.Name = "SVASA" Then
-             For Each p In lyr.Geometries
-                 svuota drw, p, INFO.SVUOTA_info, bag
-             Next p
-ElseIf InStr(lyr.Name, "FORID") Then
+        ElseIf InStr(lyr.Name, "FORID") Then
             Dim pts As Paths
             Dim ind, i As Integer
             Dim Gind, PRFind, Gi, PRFi As Double
@@ -245,7 +243,7 @@ Public Function esterno(ByRef drw As Drawing, ByRef p As path, ByRef INFO As inf
                     MD3.NumberOfCuts = INFO.NP3
                 End If
                 '------- scelgo profondità prima e ultim passata ------------------------'
-                If Not (INFO.T13 = 0 Or INFO.T23 = 0 Or MD2.NumberOfCuts < 2) Then
+                If Not (INFO.T13 = 0 Or INFO.T23 = 0 Or MD3.NumberOfCuts < 2) Then
                     MD3.DepthsOfCutSpecified = True
                     If MD3.NumberOfCuts = 2 Then
                         MD3.ThicknessFirstCut = Abs(MD3.FinalDepth) - INFO.T23
@@ -344,11 +342,16 @@ Public Function interno(ByRef drw As Drawing, ByRef p As path, ByRef INFO As inf
     End If
 End Function
 '--------------------- svuotamento -----------------------------'
-Public Function svuota(ByRef drw As Drawing, ByRef p As path, ByRef INFO As infoSVUOTA, ByRef bag As Object, Optional ByRef child As path = Nothing)
+Public Function svuota(ByRef drw As Drawing, ByRef p As path, ByRef INFO As infoSVUOTA, ByRef bag As Object, Optional ByRef isole As Paths = Nothing)
     '-------------- rinomino attributi ------------------------------------------'
     Const Z_TOP As String = "LicomUKDMBGeoZLevelTop"
     Const Z_BOTTOM As String = "LicomUKDMBGeoZLevelBottom"
     Dim BOTTOM As Variant: BOTTOM = p.Attribute(Z_BOTTOM) ' - p.Attribute(Z_TOP)
+    'le passate di svuotamento partono dalla cima della tasca (sotto un'altra tasca e' il suo fondo, gia' vuoto):
+    'stesso numero di passate, nessuna in aria. Profilo ed entrata partono da 0, perche' si fanno prima delle
+    'svuotature e sopra la tasca il materiale c'e' ancora
+    Dim CIMA As Double: CIMA = p.Attribute(Z_TOP)
+    Dim svuotata As Boolean
     Dim ops As Operations
     Dim lyr As Layer
     Dim TPS As Paths
@@ -363,12 +366,7 @@ Public Function svuota(ByRef drw As Drawing, ByRef p As path, ByRef INFO As info
         p.ToolInOut = acamINSIDE
         p.Selected = True
         
-        'se ho child
-        If Not child Is Nothing Then
-            child.CW = INFO.CW_profilo
-            child.ToolInOut = acamOUTSIDE
-            child.Selected = True
-        End If
+        selezionaIsole isole, INFO.CW_profilo
         
         MDp.XYCorners = acamCornersSTRAIGHT
         MDp.SafeRapidLevel = 20
@@ -402,12 +400,9 @@ Public Function svuota(ByRef drw As Drawing, ByRef p As path, ByRef INFO As info
         p.ToolInOut = acamINSIDE
         p.Selected = True
         
-        If Not child Is Nothing Then
-            child.CW = INFO.CW_profilo
-            child.ToolInOut = acamOUTSIDE
-            child.Selected = True
-        End If
+        selezionaIsole isole, INFO.CW_profilo
         
+        MD1.MaterialTop = CIMA
         MD1.FinalDepth = BOTTOM
         MD1.PocketType = acamPocketCONTOUR
         MD1.Stock = INFO.OFF1
@@ -418,7 +413,7 @@ Public Function svuota(ByRef drw As Drawing, ByRef p As path, ByRef INFO As info
         If Not (INFO.T1F1 = 0 Or INFO.T2F1 = 0 Or MD1.NumberOfCuts < 2) Then
             MD1.DepthsOfCutSpecified = True
             If MD1.NumberOfCuts = 2 Then
-                MD1.ThicknessFirstCut = Abs(MD1.FinalDepth) - INFO.T2F1
+                MD1.ThicknessFirstCut = CIMA - BOTTOM - INFO.T2F1
                 MD1.ThicknessLastCut = INFO.T2F1
             Else
                 MD1.ThicknessFirstCut = INFO.T1F1
@@ -431,6 +426,7 @@ Public Function svuota(ByRef drw As Drawing, ByRef p As path, ByRef INFO As info
         MD1.WidthOfCut = D / 2
         MD1.OpNo = setOpNum(bag, App.GetCurrentTool.Name + CStr(p.Group = 1))
         Set TPS = MD1.Pocket
+        If haPercorsi(TPS) Then svuotata = True
     End If
     '------------- eventuale SVUOTAMENTO 2 ------------------------------------------'
     If Not INFO.Fsvuota_2 = "" Then
@@ -443,12 +439,9 @@ Public Function svuota(ByRef drw As Drawing, ByRef p As path, ByRef INFO As info
         p.ToolInOut = acamINSIDE
         p.Selected = True
         
-        If Not child Is Nothing Then
-            child.CW = INFO.CW_profilo
-            child.ToolInOut = acamOUTSIDE
-            child.Selected = True
-        End If
+        selezionaIsole isole, INFO.CW_profilo
         
+        MD2.MaterialTop = CIMA
         MD2.FinalDepth = BOTTOM
         MD2.Stock = INFO.OFF2
         If INFO.NP_svuota_2 > 0 Then
@@ -458,7 +451,7 @@ Public Function svuota(ByRef drw As Drawing, ByRef p As path, ByRef INFO As info
         If Not (INFO.T1F2 = 0 Or INFO.T2F2 = 0 Or MD2.NumberOfCuts < 2) Then
             MD2.DepthsOfCutSpecified = True
             If MD2.NumberOfCuts = 2 Then
-                MD2.ThicknessFirstCut = Abs(MD2.DepthOfCut) - INFO.T2F2
+                MD2.ThicknessFirstCut = CIMA - BOTTOM - INFO.T2F2
                 MD2.ThicknessLastCut = INFO.T2F2
             Else
                 MD2.ThicknessFirstCut = INFO.T1F2
@@ -472,9 +465,10 @@ Public Function svuota(ByRef drw As Drawing, ByRef p As path, ByRef INFO As info
             MD2.Stock = 1
             MD2.OpNo = setOpNum(bag, App.GetCurrentTool.Name + CStr(p.Group = 1))
             Set TPS = MD2.Pocket
+            If haPercorsi(TPS) Then svuotata = True
         Else
             MD2.OpNo = setOpNum(bag, App.GetCurrentTool.Name + CStr(p.Group = 1))
-            MD2.Pocket
+            If haPercorsi(MD2.Pocket) Then svuotata = True
         End If
         
     End If
@@ -489,12 +483,9 @@ Public Function svuota(ByRef drw As Drawing, ByRef p As path, ByRef INFO As info
         p.ToolInOut = acamINSIDE
         p.Selected = True
         
-        If Not child Is Nothing Then
-            child.CW = INFO.CW_profilo
-            child.ToolInOut = acamOUTSIDE
-            child.Selected = True
-        End If
+        selezionaIsole isole, INFO.CW_profilo
         
+        MD3.MaterialTop = CIMA
         MD3.FinalDepth = BOTTOM
         MD3.Stock = INFO.OFF3
         If INFO.NP_svuota_3 > 0 Then
@@ -504,7 +495,7 @@ Public Function svuota(ByRef drw As Drawing, ByRef p As path, ByRef INFO As info
         If Not (INFO.T1F3 = 0 Or INFO.T2F3 = 0 Or MD3.NumberOfCuts < 2) Then
             MD3.DepthsOfCutSpecified = True
             If MD3.NumberOfCuts = 2 Then
-                MD3.ThicknessFirstCut = Abs(MD3.DepthOfCut) - INFO.T2F3
+                MD3.ThicknessFirstCut = CIMA - BOTTOM - INFO.T2F3
                 MD3.ThicknessLastCut = INFO.T2F3
             Else
                 MD3.ThicknessFirstCut = INFO.T1F3
@@ -518,10 +509,19 @@ Public Function svuota(ByRef drw As Drawing, ByRef p As path, ByRef INFO As info
             MD3.Stock = 1
             MD3.OpNo = setOpNum(bag, App.GetCurrentTool.Name + CStr(p.Group = 1))
             Set TPS = MD3.Pocket
+            If haPercorsi(TPS) Then svuotata = True
         Else
             MD3.OpNo = setOpNum(bag, App.GetCurrentTool.Name + CStr(p.Group = 1))
-            MD3.Pocket
+            If haPercorsi(MD3.Pocket) Then svuotata = True
         End If
+    End If
+    'nessuna svuotatura ha fatto percorsi: di solito le frese sono piu' grandi della tasca. Senza avviso la tasca
+    'resterebbe da fare in silenzio (se la prima fresa non entra e la seconda si', va bene)
+    If Not svuotata Then
+        AVVISI = AVVISI & "SVUOTA " & IIf(p.Elements.Count = 1 And p.Elements(1).IsArc, "D" & num(2 * p.Elements(1).Radius) & " in X" & num(p.Elements(1).CenterXG) & " Y" & num(p.Elements(1).CenterYG), _
+                 "che passa per X" & num(p.Elements(1).StartXG) & " Y" & num(p.Elements(1).StartYG)) & " profonda " & num(p.Attribute(Z_TOP) - p.Attribute(Z_BOTTOM)) & _
+                 IIf(INFO.Fsvuota_1 = "" And INFO.Fsvuota_2 = "" And INFO.Fsvuota_3 = "", ": non svuotata (nessuna fresa di svuotatura nella tecnologia)", _
+                 ": nessun percorso (frese troppo grandi?)") & vbNewLine
     End If
     '-------------- PREPARO ENTRATA FRESA ---------------------------------------'
     If Not INFO.Fentrata = "" Then
@@ -540,7 +540,7 @@ Public Function svuota(ByRef drw As Drawing, ByRef p As path, ByRef INFO As info
         If Not (INFO.T1E = 0 Or INFO.T2E = 0 Or MDe.NumberOfCuts < 2) Then
             MDe.DepthsOfCutSpecified = True
             If MDe.NumberOfCuts = 2 Then
-                MDe.ThicknessFirstCut = Abs(MDe.DepthOfCut) - INFO.T2E
+                MDe.ThicknessFirstCut = Abs(MDe.FinalDepth) - INFO.T2E
                 MDe.ThicknessLastCut = INFO.T2E
             Else
                 MDe.ThicknessFirstCut = INFO.T1E
@@ -561,6 +561,168 @@ Public Function svuota(ByRef drw As Drawing, ByRef p As path, ByRef INFO As info
             Next
         End If
     End If
+End Function
+'---- vero se una lavorazione ha fatto almeno un percorso (Pocket ritorna Nothing o una raccolta vuota) ----'
+Private Function haPercorsi(ByVal tps As Object) As Boolean
+    If tps Is Nothing Then Exit Function
+    haPercorsi = tps.Count > 0
+End Function
+'---- frese per i menu del form: quelle di UTENSILI.DAT che hanno il file .art, in ordine alfabetico ----'
+Public Function elencoFrese(ByVal MyDir As String) As Variant
+    Dim Pin As Integer: Pin = FreeFile()
+    On Error Resume Next
+    Open MyDir + "\utensili\UTENSILI.DAT" For Input As #Pin
+    If err.Number <> 0 Then
+        err.Clear
+        Exit Function
+    End If
+    On Error GoTo 0
+    Dim righe() As String: righe = Split(Input$(LOF(Pin), #Pin), vbNewLine)
+    Close #Pin
+    Dim cartella As String: cartella = App.LicomdatPath & "LICOMDAT\RTools.Alp\Frese mie\"
+    Dim nomi() As String, n As Long, k As Long, j As Long, nome As String
+    For k = 0 To UBound(righe)
+        If InStr(righe(k), "NOME=") > 0 Then
+            nome = extractBetween(righe(k), "NOME=" + Chr(34), Chr(34))
+            If nome <> "" And Dir(cartella & nome & ".art") <> "" Then
+                ReDim Preserve nomi(n)
+                'inserimento in ordine
+                j = n
+                Do While j > 0
+                    If StrComp(nomi(j - 1), nome, vbTextCompare) <= 0 Then Exit Do
+                    nomi(j) = nomi(j - 1)
+                    j = j - 1
+                Loop
+                nomi(j) = nome
+                n = n + 1
+            End If
+        End If
+    Next k
+    If n > 0 Then elencoFrese = nomi
+End Function
+'----------------- svasature ------------------------------------------------------------------------------'
+' Fresa per svasature: punta a V (viva, o con un piatto in fondo) seguita da un fianco dritto. Dal profilo
+' dell'utensile ricavo r0 (raggio del piatto in punta, 0 se viva), tanA (rientro del fianco per mm di altezza)
+' e rMax (raggio massimo del fianco). Ritorna "" se va bene, altrimenti perche' no
+Public Function svasatore(ByVal nome As String, ByRef r0 As Double, ByRef tanA As Double, ByRef rMax As Double) As String
+    Dim f As String: f = App.LicomdatPath & "LICOMDAT\RTools.Alp\Frese mie\" & nome & ".art"
+    If Dir(f) = "" Then
+        svasatore = "fresa " & nome & " non trovata"
+        Exit Function
+    End If
+    App.SelectTool f
+    Dim pr As path: Set pr = Nothing
+    On Error Resume Next
+    Set pr = App.GetCurrentTool.GetProfile
+    On Error GoTo 0
+    If pr Is Nothing Then
+        svasatore = nome & " non ha la punta a V"
+        Exit Function
+    End If
+    'il primo elemento parte dall'asse in punta: o e' gia' il fianco, o e' il piatto e il fianco viene dopo
+    Dim e As Element, fianco As Element: Set fianco = Nothing
+    Set e = pr.Elements(1)
+    If Abs(e.StartXL) < 0.001 And Not e.IsArc Then
+        If e.EndXL > e.StartXL + 0.001 And e.EndYL > e.StartYL + 0.001 Then
+            Set fianco = e
+        ElseIf Abs(e.EndYL - e.StartYL) < 0.001 And pr.Elements.Count > 1 Then
+            If Not pr.Elements(2).IsArc Then
+                If pr.Elements(2).EndXL > pr.Elements(2).StartXL + 0.001 And pr.Elements(2).EndYL > pr.Elements(2).StartYL + 0.001 Then Set fianco = pr.Elements(2)
+            End If
+        End If
+    End If
+    If fianco Is Nothing Then
+        svasatore = nome & " non ha la punta a V"
+    Else
+        r0 = fianco.StartXL
+        rMax = fianco.EndXL
+        tanA = (fianco.EndXL - fianco.StartXL) / (fianco.EndYL - fianco.StartYL)
+    End If
+    pr.Delete
+End Function
+' Testo per il form: com'e' la fresa scelta per le svasature
+Public Function descriviSvasatore(ByVal nome As String) As String
+    If nome = "" Then
+        descriviSvasatore = "nessuna fresa: le svasature non si lavorano, EST lo segnala"
+        Exit Function
+    End If
+    Dim r0 As Double, tanA As Double, rMax As Double
+    Dim perche As String: perche = svasatore(nome, r0, tanA, rMax)
+    If perche <> "" Then
+        descriviSvasatore = "non adatta: " & perche
+    Else
+        descriviSvasatore = "punta a V di " & num(2 * Atn(tanA) * 180 / pi) & " gradi" & IIf(r0 > 0, " con piatto D" & num(2 * r0), "") & _
+                            ", svasature fino a D" & num(2 * rMax)
+    End If
+End Function
+' Svasatura (cerchio sul layer SVASA, cono dalla cima Z_TOP per PRF con corsa in pianta "corsa"): affondo al
+' centro con la fresa a V fino a dove il fianco passa per il bordo in cima. La punta scende sotto il fondo del
+' cono: lo faccio solo se li' sotto c'e' un foro largo e profondo abbastanza. Ritorna "" se lavorata, se no perche'
+Public Function svasa(ByRef drw As Drawing, ByRef p As path, ByRef INFO As infoSVASA, ByRef bag As Object) As String
+    Const Z_TOP As String = "LicomUKDMBGeoZLevelTop"
+    Const Z_BOTTOM As String = "LicomUKDMBGeoZLevelBottom"
+    If INFO.Fsvasa = "" Then
+        svasa = "nessuna fresa scelta per le svasature: impostazioni, pagina SVASA"
+        Exit Function
+    End If
+    Dim r0 As Double, tanA As Double, rMax As Double
+    svasa = svasatore(INFO.Fsvasa, r0, tanA, rMax)
+    If svasa <> "" Then Exit Function
+    Dim R As Double: R = p.Elements(1).Radius
+    Dim cx As Double: cx = p.Elements(1).CenterXG
+    Dim cy As Double: cy = p.Elements(1).CenterYG
+    Dim zT As Double: zT = p.Attribute(Z_TOP)
+    Dim zB As Double: zB = p.Attribute(Z_BOTTOM)
+    Dim gradiPezzo As Double: gradiPezzo = 2 * Atn(p.Attribute("corsa") / (zT - zB)) * 180 / pi
+    Dim gradiFresa As Double: gradiFresa = 2 * Atn(tanA) * 180 / pi
+    If Abs(gradiPezzo - gradiFresa) > 4 Then
+        svasa = "cono di " & num(gradiPezzo) & " gradi, la fresa " & INFO.Fsvasa & " e' di " & num(gradiFresa)
+        Exit Function
+    End If
+    If R > rMax Then
+        svasa = "piu' larga della fresa " & INFO.Fsvasa
+        Exit Function
+    End If
+    If R < r0 Then
+        svasa = "piu' stretta della punta della fresa " & INFO.Fsvasa
+        Exit Function
+    End If
+    'quota della punta: il fianco passa per il bordo in cima
+    Dim zPunta As Double: zPunta = zT - (R - r0) / tanA
+    If zPunta < zB - 0.01 Then
+        'sotto il cono la fresa e' larga quanto al fondo del cono, poi si stringe: serve un foro almeno cosi'
+        Dim rServe As Double: rServe = r0 + (zB - zPunta) * tanA
+        Dim q As path, trovato As Boolean
+        For Each q In drw.Geometries
+            If Not q.IsSame(p) And q.Elements.Count = 1 Then
+                If q.Elements(1).IsArc And q.GetLayer.Name <> "SVASA" And q.GetLayer.Name <> "EST" Then
+                    If Sqr((q.Elements(1).CenterXG - cx) ^ 2 + (q.Elements(1).CenterYG - cy) ^ 2) <= 0.05 And q.Elements(1).Radius >= rServe - 0.05 And _
+                       q.Attribute(Z_TOP) >= zB - 0.01 And q.Attribute(Z_BOTTOM) <= zPunta + 0.01 Then trovato = True
+                End If
+            End If
+        Next q
+        If Not trovato Then
+            svasa = "sotto non c'e' un foro D" & num(2 * rServe) & " profondo fino a " & num(zPunta) & " per la punta della fresa"
+            Exit Function
+        End If
+    End If
+    '---- affondo come una foratura, con la profondita' alla punta ----'
+    Dim g As path
+    For Each g In drw.Geometries
+        g.Selected = False
+    Next g
+    App.SelectTool App.LicomdatPath & "LICOMDAT\RTools.Alp\Frese mie\" & INFO.Fsvasa & ".art"
+    p.Selected = True
+    Dim MD As MillData: Set MD = App.CreateMillData
+    MD.Attribute("tipo") = "SVASA"
+    MD.DrillType = acamDRILL
+    MD.HoleDepthIsShoulder = False
+    MD.SafeRapidLevel = 30
+    MD.FeedDownDistance = 3
+    MD.BottomOfHole = zPunta
+    MD.OpNo = setOpNum(bag, App.GetCurrentTool.Name + "SVASA")
+    If MD.DrillTap Is Nothing Then svasa = "Alphacam non ha fatto il percorso con " & INFO.Fsvasa
+    p.Selected = False
 End Function
 '----------------- fori orizzontali ---------------------------------------------'
 Public Function FO(ByRef drw As Drawing, ByRef p As Paths, utensili() As String, ByRef INFO As infoFORO, ByRef bag As Object)
@@ -794,52 +956,39 @@ Public Function LUT_fori(D As Variant, ByRef tipo As String, utensili() As Strin
         End If
     End If
 End Function
-'---- leggo file utensili per trovare fresa con diametro giusto -------'
+'---- fresa per un foro: quella col diametro uguale, altrimenti la piu' grande che ci sta; mai la lama ----'
+'     (UTENSILI.DAT: TIPO=0 frese, TIPO=1 lama). Vuoto se non c'e' niente di adatto
 Public Function infoD(utensili() As String, D As Variant, Optional ByRef trovato As Boolean) As String
-    Dim DIA As Variant
-    'inizializzo negativo per sostituire sicuro
-    Dim tmp As Double: tmp = 10000
-    Dim pos As Long
-    For i = 0 To UBound(utensili()) - 10
-    'elimino il caso DIA = 65 perchè no fori con fresa incisione
-    If (utensili(i) = "PPANT") Then
-        DIA = str2dou(extractAfter(utensili(i + 2), "D=")) / 10000
-        If eq(DIA, D) Then
-            infoD = extractBetween(utensili(i + 7), "NOME=" + Chr(34), Chr(34))
-            trovato = True
-            Exit Function
-        ElseIf Abs(D - DIA) < tmp And (D - DIA) < 0 Then
-            tmp = D - DIA
-            pos = i
-        End If
-    End If
-    Next i
-    'se non trovo niente gli assegno la fresa più grande contenuta
-    infoD = extractBetween(utensili(pos + 7), "NOME=" + Chr(34), Chr(34))
+    Dim DIA As Variant, i As Long
+    Dim migliore As Double: migliore = 0
+    Dim pos As Long: pos = -1
     trovato = False
-End Function
-'trovo parent ciclando su dict
-Public Function getParent(ByRef p As path, ByRef dict As Object)
-    Set getParent = Nothing
-    Dim key As Variant
-    For Each key In dict.Keys
-        If dict(key) = p.Name Then
-            Set getParent = key
-            Exit For
+    For i = 0 To UBound(utensili()) - 10
+        If utensili(i) = "PPANT" Then
+            If InStr(utensili(i + 3), "TIPO=0") > 0 Then
+                DIA = str2dou(extractAfter(utensili(i + 2), "D=")) / 10000
+                If eq(DIA, D) Then
+                    infoD = extractBetween(utensili(i + 7), "NOME=" + Chr(34), Chr(34))
+                    trovato = True
+                    Exit Function
+                ElseIf DIA < D And DIA > migliore Then
+                    migliore = DIA
+                    pos = i
+                End If
+            End If
         End If
-    Next key
+    Next i
+    If pos >= 0 Then infoD = extractBetween(utensili(pos + 7), "NOME=" + Chr(34), Chr(34))
 End Function
-'trovo geometria esterna piu piccola
-Public Function setParent(ByRef pat As path, ByRef lyr As Layer, ByRef dict As Object)
+'genitore di pat: il profilo piu' piccolo che lo contiene (padri: nome del figlio -> genitore)
+Public Function setParent(ByRef pat As path, ByRef pats As Paths, ByRef padri As Object)
     Dim p As path
-    Dim pats As Paths: Set pats = lyr.Geometries
     Dim Acurr As Double
-    Dim Amin As Double: Amin = 10000000
+    Dim Amin As Double: Amin = 1E+30
     Dim parent As path: Set parent = Nothing
-    'cerco parent conarea minore
     For Each p In pats
         If Not p.IsSame(pat) Then
-            If pat.TestInsidePath(p) Then
+            If pat.TestInsidePath(p) = acamResultTRUE Then
                 Acurr = p.GetArea(acamWHITE)
                 If Acurr <= Amin Then
                     Amin = Acurr
@@ -848,11 +997,54 @@ Public Function setParent(ByRef pat As path, ByRef lyr As Layer, ByRef dict As O
             End If
         End If
     Next p
-    If Not parent Is Nothing Then
-        pat.Attribute("parent") = 1 'segno che child ha un parent
-        parent.Attribute("child") = 1 'segno che parent ha un child
-        dict(parent) = pat.Name 'salvo coppia parent-child
-    End If
+    If Not parent Is Nothing Then Set padri(pat.Name) = parent
+End Function
+'seleziono le isole insieme alla tasca: lavorate dall'esterno, restano in piedi
+Public Sub selezionaIsole(ByRef isole As Paths, cw As Variant)
+    If isole Is Nothing Then Exit Sub
+    Dim q As path
+    For Each q In isole
+        q.CW = cw
+        q.ToolInOut = acamOUTSIDE
+        q.Selected = True
+    Next q
+End Sub
+'un figlio con lo stesso fondo del genitore e' un'isola: materiale che resta in piedi dentro la tasca
+Public Function isola(ByRef p As path, ByRef padri As Object) As Boolean
+    If Not padri.Exists(p.Name) Then Exit Function
+    isola = eq(padri(p.Name).Attribute("LicomUKDMBGeoZLevelBottom"), p.Attribute("LicomUKDMBGeoZLevelBottom"), 0.01)
+End Function
+'svuoto p lasciando in piedi le isole. Un'isola piu' bassa della cima di p non c'e' nella fascia sopra di lei:
+'svuoto a fasce, dall'alto, ognuna con le sole isole che la attraversano tutta
+Public Function svuotaConIsole(ByRef drw As Drawing, ByRef p As path, ByRef isole As Paths, ByRef INFO As infoSVUOTA, ByRef bag As Object)
+    Const Z_TOP As String = "LicomUKDMBGeoZLevelTop"
+    Const Z_BOTTOM As String = "LicomUKDMBGeoZLevelBottom"
+    Dim cima As Double: cima = p.Attribute(Z_TOP)
+    Dim fondo As Double: fondo = p.Attribute(Z_BOTTOM)
+    Dim livelli() As Variant, q As path, k As Long
+    For Each q In isole
+        If q.Attribute(Z_TOP) < cima - 0.01 Then newItem livelli, q.Attribute(Z_TOP)
+    Next q
+    newItem livelli, fondo
+    Quicksort livelli, LBound(livelli), UBound(livelli)
+    Dim sopra As Double: sopra = cima
+    Dim banda As Paths
+    For k = UBound(livelli) To LBound(livelli) Step -1
+        Set banda = drw.CreatePathCollection
+        For Each q In isole
+            If q.Attribute(Z_TOP) >= sopra - 0.01 Then banda.Add q
+        Next q
+        p.Attribute(Z_TOP) = sopra
+        p.Attribute(Z_BOTTOM) = livelli(k)
+        If banda.Count > 0 Then
+            svuota drw, p, INFO, bag, banda
+        Else
+            svuota drw, p, INFO, bag
+        End If
+        sopra = livelli(k)
+    Next k
+    p.Attribute(Z_TOP) = cima
+    p.Attribute(Z_BOTTOM) = fondo
 End Function
 '------------ leggo settaggi generali -----------------------------'
 Public Function getSettings(MyDir As String, ByRef LSS As savedSettings)
@@ -904,6 +1096,8 @@ Public Function readINFO(MyDir As String, tipo As String, ByRef INFO As INFORMAZ
 
     Dim A() As String: A = Split(Input$(LOF(Pin), #Pin), vbNewLine)
     Close #Pin
+    'un file di tecnologia di prima delle svasature non ha la chiave: uso la fresa a V a 90 gradi
+    INFO.SVASA_info.Fsvasa = "FRE-INCI"
     Dim i As Long
     For i = 0 To UBound(A)
         '----------- ESTERNO ------------------------------------------'
@@ -912,7 +1106,7 @@ Public Function readINFO(MyDir As String, tipo As String, ByRef INFO As INFORMAZ
         ElseIf InStr(A(i), "EST_CW1") <> 0 Then
             INFO.EST_info.CW_profilo_1 = CBool(extractAfter(A(i), "EST_CW1 = "))
         ElseIf InStr(A(i), "EST_OFFSET1") <> 0 Then
-            INFO.EST_info.offset_profilo_1 = CDbl(Replace(extractAfter(A(i), "EST_OFFSET1 = "), ".", ","))
+            INFO.EST_info.offset_profilo_1 = str2dou(extractAfter(A(i), "EST_OFFSET1 = "))
         ElseIf InStr(A(i), "EST_FRESA1") <> 0 Then
             INFO.EST_info.Fprofilo_1 = extractAfter(A(i), "EST_FRESA1 = ")
         ElseIf InStr(A(i), "EST_SOTTO1") <> 0 Then
@@ -920,13 +1114,13 @@ Public Function readINFO(MyDir As String, tipo As String, ByRef INFO As INFORMAZ
         ElseIf InStr(A(i), "EST_NP1") <> 0 Then
             INFO.EST_info.NP1 = CInt(Replace(extractAfter(A(i), "EST_NP1 = "), ".", ","))
         ElseIf InStr(A(i), "EST_T11") <> 0 Then
-            INFO.EST_info.T11 = CDbl(Replace(extractAfter(A(i), "EST_T11 = "), ".", ","))
+            INFO.EST_info.T11 = str2dou(extractAfter(A(i), "EST_T11 = "))
         ElseIf InStr(A(i), "EST_T21") <> 0 Then
-            INFO.EST_info.T21 = CDbl(Replace(extractAfter(A(i), "EST_T21 = "), ".", ","))
+            INFO.EST_info.T21 = str2dou(extractAfter(A(i), "EST_T21 = "))
         ElseIf InStr(A(i), "EST_CW2") <> 0 Then
             INFO.EST_info.CW_profilo_2 = CBool(extractAfter(A(i), "EST_CW2 = "))
         ElseIf InStr(A(i), "EST_OFFSET2") <> 0 Then
-            INFO.EST_info.offset_profilo_2 = CDbl(Replace(extractAfter(A(i), "EST_OFFSET2 = "), ".", ","))
+            INFO.EST_info.offset_profilo_2 = str2dou(extractAfter(A(i), "EST_OFFSET2 = "))
         ElseIf InStr(A(i), "EST_FRESA2") <> 0 Then
             INFO.EST_info.Fprofilo_2 = extractAfter(A(i), "EST_FRESA2 = ")
         ElseIf InStr(A(i), "EST_SOTTO2") <> 0 Then
@@ -934,9 +1128,9 @@ Public Function readINFO(MyDir As String, tipo As String, ByRef INFO As INFORMAZ
         ElseIf InStr(A(i), "EST_NP2") <> 0 Then
             INFO.EST_info.NP2 = CInt(Replace(extractAfter(A(i), "EST_NP2 = "), ".", ","))
         ElseIf InStr(A(i), "EST_T12") <> 0 Then
-            INFO.EST_info.T12 = CDbl(Replace(extractAfter(A(i), "EST_T12 = "), ".", ","))
+            INFO.EST_info.T12 = str2dou(extractAfter(A(i), "EST_T12 = "))
         ElseIf InStr(A(i), "EST_T22") <> 0 Then
-            INFO.EST_info.T22 = CDbl(Replace(extractAfter(A(i), "EST_T22 = "), ".", ","))
+            INFO.EST_info.T22 = str2dou(extractAfter(A(i), "EST_T22 = "))
             
         
         ElseIf InStr(A(i), "EST_TRIPLA") <> 0 Then
@@ -944,7 +1138,7 @@ Public Function readINFO(MyDir As String, tipo As String, ByRef INFO As INFORMAZ
         ElseIf InStr(A(i), "EST_CW3") <> 0 Then
             INFO.EST_info.CW_profilo_3 = CBool(extractAfter(A(i), "EST_CW3 = "))
         ElseIf InStr(A(i), "EST_OFFSET3") <> 0 Then
-            INFO.EST_info.offset_profilo_3 = CDbl(Replace(extractAfter(A(i), "EST_OFFSET3 = "), ".", ","))
+            INFO.EST_info.offset_profilo_3 = str2dou(extractAfter(A(i), "EST_OFFSET3 = "))
         ElseIf InStr(A(i), "EST_FRESA3") <> 0 Then
             INFO.EST_info.Fprofilo_3 = extractAfter(A(i), "EST_FRESA3 = ")
         ElseIf InStr(A(i), "EST_SOTTO3") <> 0 Then
@@ -952,41 +1146,41 @@ Public Function readINFO(MyDir As String, tipo As String, ByRef INFO As INFORMAZ
         ElseIf InStr(A(i), "EST_NP3") <> 0 Then
             INFO.EST_info.NP3 = CInt(Replace(extractAfter(A(i), "EST_NP3 = "), ".", ","))
         ElseIf InStr(A(i), "EST_T13") <> 0 Then
-            INFO.EST_info.T13 = CDbl(Replace(extractAfter(A(i), "EST_T13 = "), ".", ","))
+            INFO.EST_info.T13 = str2dou(extractAfter(A(i), "EST_T13 = "))
         ElseIf InStr(A(i), "EST_T23") <> 0 Then
-            INFO.EST_info.T23 = CDbl(Replace(extractAfter(A(i), "EST_T23 = "), ".", ","))
+            INFO.EST_info.T23 = str2dou(extractAfter(A(i), "EST_T23 = "))
             
         '----------- INTERNO ------------------------------------------'
         ElseIf InStr(A(i), "INT_CW1") <> 0 Then
             INFO.INT_info.CW_profilo_1 = CBool(extractAfter(A(i), "INT_CW1 = "))
         ElseIf InStr(A(i), "INT_OFFSET1") <> 0 Then
-            INFO.INT_info.offset_profilo_1 = CDbl(Replace(extractAfter(A(i), "INT_OFFSET1 = "), ".", ","))
+            INFO.INT_info.offset_profilo_1 = str2dou(extractAfter(A(i), "INT_OFFSET1 = "))
         ElseIf InStr(A(i), "INT_FRESA1") <> 0 Then
             INFO.INT_info.Fprofilo_1 = extractAfter(A(i), "INT_FRESA1 = ")
         ElseIf InStr(A(i), "INT_SOTTO1") <> 0 Then
-            INFO.INT_info.sotto1 = CDbl(Replace(extractAfter(A(i), "INT_SOTTO1 = "), ".", ","))
+            INFO.INT_info.sotto1 = str2dou(extractAfter(A(i), "INT_SOTTO1 = "))
         ElseIf InStr(A(i), "INT_NP1") <> 0 Then
             INFO.INT_info.NP1 = CInt(Replace(extractAfter(A(i), "INT_NP1 = "), ".", ","))
         ElseIf InStr(A(i), "INT_T11") <> 0 Then
-            INFO.INT_info.T11 = CDbl(Replace(extractAfter(A(i), "INT_T11 = "), ".", ","))
+            INFO.INT_info.T11 = str2dou(extractAfter(A(i), "INT_T11 = "))
         ElseIf InStr(A(i), "INT_T21") <> 0 Then
-            INFO.INT_info.T21 = CDbl(Replace(extractAfter(A(i), "INT_T21 = "), ".", ","))
+            INFO.INT_info.T21 = str2dou(extractAfter(A(i), "INT_T21 = "))
         ElseIf InStr(A(i), "INT_DOPPIA") <> 0 Then
             INFO.INT_info.doppia = CBool(extractAfter(A(i), "INT_DOPPIA = "))
         ElseIf InStr(A(i), "INT_CW2") <> 0 Then
             INFO.INT_info.CW_profilo_2 = CBool(extractAfter(A(i), "INT_CW2 = "))
         ElseIf InStr(A(i), "INT_OFFSET2") <> 0 Then
-            INFO.INT_info.offset_profilo_2 = CDbl(Replace(extractAfter(A(i), "INT_OFFSET2 = "), ".", ","))
+            INFO.INT_info.offset_profilo_2 = str2dou(extractAfter(A(i), "INT_OFFSET2 = "))
         ElseIf InStr(A(i), "INT_FRESA2") <> 0 Then
             INFO.INT_info.Fprofilo_2 = extractAfter(A(i), "INT_FRESA2 = ")
         ElseIf InStr(A(i), "INT_SOTTO2") <> 0 Then
-            INFO.INT_info.sotto2 = CDbl(Replace(extractAfter(A(i), "INT_SOTTO2 = "), ".", ","))
+            INFO.INT_info.sotto2 = str2dou(extractAfter(A(i), "INT_SOTTO2 = "))
         ElseIf InStr(A(i), "INT_NP2") <> 0 Then
             INFO.INT_info.NP2 = CInt(Replace(extractAfter(A(i), "INT_NP2 = "), ".", ","))
         ElseIf InStr(A(i), "INT_T12") <> 0 Then
-            INFO.INT_info.T12 = CDbl(Replace(extractAfter(A(i), "INT_T12 = "), ".", ","))
+            INFO.INT_info.T12 = str2dou(extractAfter(A(i), "INT_T12 = "))
         ElseIf InStr(A(i), "INT_T22") <> 0 Then
-            INFO.INT_info.T22 = CDbl(Replace(extractAfter(A(i), "INT_T22 = "), ".", ","))
+            INFO.INT_info.T22 = str2dou(extractAfter(A(i), "INT_T22 = "))
         '----------- SVUOTA ------------------------------------------'
         ElseIf InStr(A(i), "SVUOTA_CW_PROFILO") <> 0 Then
             INFO.SVUOTA_info.CW_profilo = CBool(extractAfter(A(i), "SVUOTA_CW_PROFILO = "))
@@ -995,11 +1189,11 @@ Public Function readINFO(MyDir As String, tipo As String, ByRef INFO As INFORMAZ
         ElseIf InStr(A(i), "SVUOTA_NP_PROFILO") <> 0 Then
             INFO.SVUOTA_info.NP_Profilo = CInt(extractAfter(A(i), "SVUOTA_NP_PROFILO = "))
         ElseIf InStr(A(i), "SVUOTA_T1P") <> 0 Then
-            INFO.SVUOTA_info.T1P = CDbl(extractAfter(A(i), "SVUOTA_T1P = "))
+            INFO.SVUOTA_info.T1P = str2dou(extractAfter(A(i), "SVUOTA_T1P = "))
         ElseIf InStr(A(i), "SVUOTA_T2P") <> 0 Then
-            INFO.SVUOTA_info.T2P = CDbl(extractAfter(A(i), "SVUOTA_T2P = "))
+            INFO.SVUOTA_info.T2P = str2dou(extractAfter(A(i), "SVUOTA_T2P = "))
         ElseIf InStr(A(i), "SVUOTA_OFFP") <> 0 Then
-            INFO.SVUOTA_info.OFFP = CDbl(extractAfter(A(i), "SVUOTA_OFFP = "))
+            INFO.SVUOTA_info.OFFP = str2dou(extractAfter(A(i), "SVUOTA_OFFP = "))
         ElseIf InStr(A(i), "SVUOTA_CW_ENTRATA") <> 0 Then
             INFO.SVUOTA_info.CW_entrata = CBool(extractAfter(A(i), "SVUOTA_CW_ENTRATA = "))
         ElseIf InStr(A(i), "SVUOTA_FRESA_ENTRATA") <> 0 Then
@@ -1007,11 +1201,11 @@ Public Function readINFO(MyDir As String, tipo As String, ByRef INFO As INFORMAZ
         ElseIf InStr(A(i), "SVUOTA_NP_ENTRATA") <> 0 Then
             INFO.SVUOTA_info.NP_Entrata = CInt(extractAfter(A(i), "SVUOTA_NP_ENTRATA = "))
         ElseIf InStr(A(i), "SVUOTA_T1E") <> 0 Then
-            INFO.SVUOTA_info.T1E = CDbl(extractAfter(A(i), "SVUOTA_T1E = "))
+            INFO.SVUOTA_info.T1E = str2dou(extractAfter(A(i), "SVUOTA_T1E = "))
         ElseIf InStr(A(i), "SVUOTA_T2E") <> 0 Then
-            INFO.SVUOTA_info.T2E = CDbl(extractAfter(A(i), "SVUOTA_T2E = "))
+            INFO.SVUOTA_info.T2E = str2dou(extractAfter(A(i), "SVUOTA_T2E = "))
         ElseIf InStr(A(i), "SVUOTA_OFFE") <> 0 Then
-            INFO.SVUOTA_info.OFFE = CDbl(extractAfter(A(i), "SVUOTA_OFFE = "))
+            INFO.SVUOTA_info.OFFE = str2dou(extractAfter(A(i), "SVUOTA_OFFE = "))
         ElseIf InStr(A(i), "SVUOTA_CW1") <> 0 Then
             INFO.SVUOTA_info.CW_svuota_1 = CBool(extractAfter(A(i), "SVUOTA_CW1 = "))
         ElseIf InStr(A(i), "SVUOTA_FRESA1") <> 0 Then
@@ -1019,11 +1213,11 @@ Public Function readINFO(MyDir As String, tipo As String, ByRef INFO As INFORMAZ
         ElseIf InStr(A(i), "SVUOTA_NP1") <> 0 Then
             INFO.SVUOTA_info.NP_svuota_1 = CInt(extractAfter(A(i), "SVUOTA_NP1 = "))
         ElseIf InStr(A(i), "SVUOTA_T1F1") <> 0 Then
-            INFO.SVUOTA_info.T1F1 = CDbl(extractAfter(A(i), "SVUOTA_T1F1 = "))
+            INFO.SVUOTA_info.T1F1 = str2dou(extractAfter(A(i), "SVUOTA_T1F1 = "))
         ElseIf InStr(A(i), "SVUOTA_T2F1") <> 0 Then
-            INFO.SVUOTA_info.T2F1 = CDbl(extractAfter(A(i), "SVUOTA_T2F1 = "))
+            INFO.SVUOTA_info.T2F1 = str2dou(extractAfter(A(i), "SVUOTA_T2F1 = "))
         ElseIf InStr(A(i), "SVUOTA_OFF1") <> 0 Then
-            INFO.SVUOTA_info.OFF1 = CDbl(extractAfter(A(i), "SVUOTA_OFF1 = "))
+            INFO.SVUOTA_info.OFF1 = str2dou(extractAfter(A(i), "SVUOTA_OFF1 = "))
         ElseIf InStr(A(i), "SVUOTA_CW2") <> 0 Then
             INFO.SVUOTA_info.CW_svuota_2 = CBool(extractAfter(A(i), "SVUOTA_CW2 = "))
         ElseIf InStr(A(i), "SVUOTA_FRESA2") <> 0 Then
@@ -1031,11 +1225,11 @@ Public Function readINFO(MyDir As String, tipo As String, ByRef INFO As INFORMAZ
         ElseIf InStr(A(i), "SVUOTA_NP2") <> 0 Then
             INFO.SVUOTA_info.NP_svuota_2 = CInt(extractAfter(A(i), "SVUOTA_NP2 = "))
         ElseIf InStr(A(i), "SVUOTA_T1F2") <> 0 Then
-            INFO.SVUOTA_info.T1F2 = CDbl(extractAfter(A(i), "SVUOTA_T1F2 = "))
+            INFO.SVUOTA_info.T1F2 = str2dou(extractAfter(A(i), "SVUOTA_T1F2 = "))
         ElseIf InStr(A(i), "SVUOTA_T2F2") <> 0 Then
-            INFO.SVUOTA_info.T2F2 = CDbl(extractAfter(A(i), "SVUOTA_T2F2 = "))
+            INFO.SVUOTA_info.T2F2 = str2dou(extractAfter(A(i), "SVUOTA_T2F2 = "))
         ElseIf InStr(A(i), "SVUOTA_OFF2") <> 0 Then
-            INFO.SVUOTA_info.OFF2 = CDbl(extractAfter(A(i), "SVUOTA_OFF2 = "))
+            INFO.SVUOTA_info.OFF2 = str2dou(extractAfter(A(i), "SVUOTA_OFF2 = "))
         ElseIf InStr(A(i), "SVUOTA_CW3") <> 0 Then
             INFO.SVUOTA_info.CW_svuota_3 = CBool(extractAfter(A(i), "SVUOTA_CW3 = "))
         ElseIf InStr(A(i), "SVUOTA_FRESA3") <> 0 Then
@@ -1043,16 +1237,22 @@ Public Function readINFO(MyDir As String, tipo As String, ByRef INFO As INFORMAZ
         ElseIf InStr(A(i), "SVUOTA_NP3") <> 0 Then
             INFO.SVUOTA_info.NP_svuota_3 = CInt(extractAfter(A(i), "SVUOTA_NP3 = "))
         ElseIf InStr(A(i), "SVUOTA_T1F3") <> 0 Then
-            INFO.SVUOTA_info.T1F3 = CDbl(extractAfter(A(i), "SVUOTA_T1F3 = "))
+            INFO.SVUOTA_info.T1F3 = str2dou(extractAfter(A(i), "SVUOTA_T1F3 = "))
+        ElseIf InStr(A(i), "SVUOTA_T13") <> 0 Then
+            'nome sbagliato che writeINFO scriveva prima del 13/12/2026
+            INFO.SVUOTA_info.T1F3 = str2dou(extractAfter(A(i), "SVUOTA_T13 = "))
         ElseIf InStr(A(i), "SVUOTA_T2F3") <> 0 Then
-            INFO.SVUOTA_info.T2F3 = CDbl(extractAfter(A(i), "SVUOTA_T2F3 = "))
+            INFO.SVUOTA_info.T2F3 = str2dou(extractAfter(A(i), "SVUOTA_T2F3 = "))
         ElseIf InStr(A(i), "SVUOTA_OFF3") <> 0 Then
-            INFO.SVUOTA_info.OFF3 = CDbl(extractAfter(A(i), "SVUOTA_OFF3 = "))
+            INFO.SVUOTA_info.OFF3 = str2dou(extractAfter(A(i), "SVUOTA_OFF3 = "))
         '-------------- FORI ------------------------------------------'
         ElseIf InStr(A(i), "FORO_FRESA") <> 0 Then
             INFO.FORO_info.Fforo = extractAfter(A(i), "FORO_FRESA = ")
         ElseIf InStr(A(i), "FORO_PUNTA") <> 0 Then
             INFO.FORO_info.Pforo = extractAfter(A(i), "FORO_PUNTA = ")
+        '-------------- SVASATURE -------------------------------------'
+        ElseIf InStr(A(i), "SVASA_FRESA") <> 0 Then
+            INFO.SVASA_info.Fsvasa = Trim$(extractAfter(A(i), "SVASA_FRESA ="))
             
         '------------- LAMA -------------------------------------------'
         ElseIf InStr(A(i), "SQUADRATURA_ONOFF") <> 0 Then
@@ -1060,19 +1260,19 @@ Public Function readINFO(MyDir As String, tipo As String, ByRef INFO As INFORMAZ
         ElseIf InStr(A(i), "SQUADRATURA_PRETAGLIO") <> 0 Then
             INFO.LAMA_info.Pretaglio = CBool(extractAfter(A(i), "SQUADRATURA_PRETAGLIO = "))
         ElseIf InStr(A(i), "SQUADRATURA_OFF") <> 0 Then
-            INFO.LAMA_info.Offset = CDbl(Replace(extractAfter(A(i), "SQUADRATURA_OFF = "), ".", ","))
+            INFO.LAMA_info.Offset = str2dou(extractAfter(A(i), "SQUADRATURA_OFF = "))
             
         '----------- FEATURES -----------------------------------------'
         ElseIf InStr(A(i), "CORD_ERR") <> 0 Then
-            INFO.FEATURE_info.cordErr = CDbl(Replace(extractAfter(A(i), "CORD_ERR = "), ".", ","))
+            INFO.FEATURE_info.cordErr = str2dou(extractAfter(A(i), "CORD_ERR = "))
         ElseIf InStr(A(i), "CORD_R") <> 0 Then
-            INFO.FEATURE_info.cordRmax = CDbl(extractAfter(A(i), "CORD_R = "))
+            INFO.FEATURE_info.cordRmax = str2dou(extractAfter(A(i), "CORD_R = "))
         ElseIf InStr(A(i), "LIN_ERR") <> 0 Then
-            INFO.FEATURE_info.linErr = CDbl(Replace(extractAfter(A(i), "LIN_ERR = "), ".", ","))
+            INFO.FEATURE_info.linErr = str2dou(extractAfter(A(i), "LIN_ERR = "))
         ElseIf InStr(A(i), "FACET_ERR") <> 0 Then
-            INFO.FEATURE_info.facetErr = CDbl(Replace(extractAfter(A(i), "FACET_ERR = "), ".", ","))
+            INFO.FEATURE_info.facetErr = str2dou(extractAfter(A(i), "FACET_ERR = "))
         ElseIf InStr(A(i), "A_ERR") <> 0 Then
-            INFO.FEATURE_info.Aerr = CDbl(Replace(extractAfter(A(i), "A_ERR = "), ".", ","))
+            INFO.FEATURE_info.Aerr = str2dou(extractAfter(A(i), "A_ERR = "))
         End If
     Next
 End Function
@@ -1224,7 +1424,7 @@ Public Function writeINFO(MyDir As String, tipo As String, ByRef INFO As INFORMA
     ReDim Preserve DATABASE(69)
     DATABASE(69) = "SVUOTA_NP3 = " + CStr(INFO.SVUOTA_info.NP_svuota_3)
     ReDim Preserve DATABASE(70)
-    DATABASE(70) = "SVUOTA_T13 = " + CStr(INFO.SVUOTA_info.T1F3)
+    DATABASE(70) = "SVUOTA_T1F3 = " + CStr(INFO.SVUOTA_info.T1F3)
     ReDim Preserve DATABASE(71)
     DATABASE(71) = "SVUOTA_T2F3 = " + CStr(INFO.SVUOTA_info.T2F3)
     ReDim Preserve DATABASE(72)
@@ -1258,6 +1458,11 @@ Public Function writeINFO(MyDir As String, tipo As String, ByRef INFO As INFORMA
     DATABASE(83) = "FACET_ERR = " + CStr(INFO.FEATURE_info.facetErr)
     ReDim Preserve DATABASE(84)
     DATABASE(84) = "A_ERR = " + CStr(INFO.FEATURE_info.Aerr)
+    '----------- SVASATURE ----------------------------------------'
+    ReDim Preserve DATABASE(85)
+    DATABASE(85) = "-------------- SVASATURE ---------------"
+    ReDim Preserve DATABASE(86)
+    DATABASE(86) = "SVASA_FRESA = " + INFO.SVASA_info.Fsvasa
     '------salvo i valori nel database--------------------'
     esporta MyDir + "\" + tipo, DATABASE()
 End Function
@@ -1390,24 +1595,4 @@ Public Function setOpNum(ByRef bag As Object, key As String, Optional pos As Int
         setOpNum = bag.Count + 1
         bag(key) = setOpNum
     End If
-End Function
-'-------------- funzione per controllare sequenza path contenuti ------------'
-Public Function isInside(fuori As Variant, ByRef pts As Paths, ByRef dict As Object, ByRef A As Variant, ByRef coda As Variant, ByRef k As Long)
-    Dim dentro As Variant: dentro = fuori - 1
-    While dentro > 0
-        If Not A(dentro) = -1 Then
-            If pts(dict(A(dentro))).TestInsidePath(pts(dict(A(fuori)))) = acamResultTRUE Then
-                '---- coda dove metto indici ------------'
-                ReDim Preserve coda(k)
-                coda(k) = dentro
-                k = k + 1
-                isInside dentro, pts, dict, A, coda, k
-            End If
-        End If
-        dentro = dentro - 1
-    Wend
-    ReDim Preserve coda(k)
-    coda(k) = ""
-    k = k + 1
-    A(fuori) = -1
 End Function

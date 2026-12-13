@@ -49,42 +49,14 @@ errhandler:
         extractAfter = ""
     Exit Function
 End Function
-'--------------------- num2str (cos cifre fisse dopo virgola) -------------------------'
-Public Function num2str(num As Double, dec As Integer) As String
-    num2str = Replace(CStr(Round(num, dec)), ",", ".")
-    Dim tmp As Integer: tmp = Len(Split(num2str & ".", ".")(1))
-    While tmp < dec
-        If tmp = 0 Then
-            num2str = num2str + ".0"
-        Else
-            num2str = num2str + "0"
-        End If
-        tmp = tmp + 1
-    Wend
-End Function
 '----------------------- str2dou -------------------------------------------------------'
-Public Function str2dou(num As String) As Double
-    str2dou = CDbl(Replace(num, ".", ","))
+Public Function num(ByVal x As Double) As String
+    ' numero da scrivere in un messaggio: al decimo, senza zeri o separatore in coda
+    num = CStr(Round(x, 1))
 End Function
-'----------------------- str2int -------------------------------------------------------'
-Public Function str2int(num As String) As Integer
-    str2int = CInt(Replace(num, ".", ","))
-End Function
-'--------------- isnum(check se numero e sostituisce virgola) --------------------------'
-Public Function isnum(X As String) As Boolean
-    isnum = IsNumeric(Replace(X, ",", "."))
-End Function
-'--------- acos() ----------------------------------------------------------------------'
-Public Function acos(X As Double) As Double
-    If X > 1 Or X < -1 Then
-        MsgBox "errore angolo"
-    ElseIf X = 1 Then
-        acos = 0
-    ElseIf X = -1 Then
-        acos = 4 * Atn(1)
-    Else
-        acos = Atn(-X / Sqr(-X * X + 1)) + 2 * Atn(1)
-    End If
+Public Function str2dou(ByVal num As String) As Double
+    ' numero scritto con la virgola o con il punto, qualunque siano le impostazioni di Windows
+    str2dou = Val(Replace(Trim$(num), ",", "."))
 End Function
 '-------------- pi ---------------------------------------------------------------------'
 Public Function pi() As Double
@@ -105,43 +77,6 @@ Public Function Min(arr As Variant) As Variant
     For i = 0 To UBound(arr)
         If arr(i) < Min Then Min = arr(i)
     Next
-End Function
-'---- trasposta: [j,i] --> [i,j] ------------------------------------'
-Private Function transpose(tmp() As Variant) As Variant()
-    ReDim tmpT(UBound(tmp, 2), UBound(tmp, 1))
-    Dim i, j As Long
-    For i = 0 To UBound(tmp, 2)
-        For j = 0 To UBound(tmp, 1)
-            tmpT(i, j) = tmp(j, i)
-        Next
-    Next
-    transpose = tmpT
-End Function
-'---------- funzione per unificare punti ------------------------------'
-Public Function unique(points() As Variant) As Variant()
-    Dim dict As Object: Set dict = CreateObject("Scripting.Dictionary")
-    Dim i As Long
-    'creo dict conchiavi unite da ";"
-    For i = LBound(points, 2) To UBound(points, 2)
-        dict(points(0, i) & "_" & points(1, i) & "_" & points(2, i) & "_" & points(3, i) & "_" & points(4, i) & "_" & points(5, i)) = i
-    Next
-    'riporto da dict a array
-    ReDim tmp(5, 0) As Variant
-    Dim curr() As String
-    Dim key As Variant
-    i = 0
-    For Each key In dict.Keys()
-        ReDim Preserve tmp(5, i)
-        curr = Split(key, "_")
-        tmp(0, i) = CDbl(curr(0))
-        tmp(1, i) = CDbl(curr(1))
-        tmp(2, i) = CDbl(curr(2))
-        tmp(3, i) = CDbl(curr(3))
-        tmp(4, i) = CDbl(curr(4))
-        tmp(5, i) = CDbl(curr(5))
-        i = i + 1
-    Next key
-    unique = tmp
 End Function
 '----------- Max tra parametri variabili -----------------------'
 Public Function Up(ParamArray var() As Variant) As Variant
@@ -186,81 +121,6 @@ Public Function eq(X1, X2 As Variant, Optional err As Double = 0.001) As Boolean
         eq = True
     End If
 End Function
-'---------- quick sort di array multidimensionale -------------------------'
-Public Sub QuickSortArray(ByRef SortArray As Variant, Optional lngMin As Long = -1, Optional lngMax As Long = -1, Optional lngColumn As Long = 0)
-    On Error Resume Next
-    Dim i As Long
-    Dim j As Long
-    Dim varMid As Variant
-    Dim arrRowTemp As Variant
-    Dim lngColTemp As Long
-
-    If IsEmpty(SortArray) Then
-        Exit Sub
-    End If
-    If InStr(TypeName(SortArray), "()") < 1 Then
-        Exit Sub
-    End If
-    If lngMin = -1 Then
-        lngMin = LBound(SortArray, 1)
-    End If
-    If lngMax = -1 Then
-        lngMax = UBound(SortArray, 1)
-    End If
-    If lngMin >= lngMax Then
-        Exit Sub
-    End If
-
-    i = lngMin
-    j = lngMax
-
-    varMid = Empty
-    varMid = SortArray((lngMin + lngMax) \ 2, lngColumn)
-
-    If IsObject(varMid) Then
-        i = lngMax
-        j = lngMin
-    ElseIf IsEmpty(varMid) Then
-        i = lngMax
-        j = lngMin
-    ElseIf IsNull(varMid) Then
-        i = lngMax
-        j = lngMin
-    ElseIf varMid = "" Then
-        i = lngMax
-        j = lngMin
-    ElseIf VarType(varMid) = vbError Then
-        i = lngMax
-        j = lngMin
-    ElseIf VarType(varMid) > 17 Then
-        i = lngMax
-        j = lngMin
-    End If
-
-    While i <= j
-        While SortArray(i, lngColumn) < varMid And i < lngMax
-            i = i + 1
-        Wend
-        While varMid < SortArray(j, lngColumn) And j > lngMin
-            j = j - 1
-        Wend
-
-        If i <= j Then
-            ReDim arrRowTemp(LBound(SortArray, 2) To UBound(SortArray, 2))
-            For lngColTemp = LBound(SortArray, 2) To UBound(SortArray, 2)
-                arrRowTemp(lngColTemp) = SortArray(i, lngColTemp)
-                SortArray(i, lngColTemp) = SortArray(j, lngColTemp)
-                SortArray(j, lngColTemp) = arrRowTemp(lngColTemp)
-            Next lngColTemp
-            Erase arrRowTemp
-
-            i = i + 1
-            j = j - 1
-        End If
-    Wend
-    If (lngMin < j) Then Call QuickSortArray(SortArray, lngMin, j, lngColumn)
-    If (i < lngMax) Then Call QuickSortArray(SortArray, i, lngMax, lngColumn)
-End Sub
 '---------- quicksort array monodimensionale --------------------------'
 Sub Quicksort(vArray As Variant, arrLbound As Long, arrUbound As Long)
 
@@ -305,13 +165,4 @@ Public Function IsInArray(arr As Variant, val As Variant, Optional err As Double
         End If
     Next
 fine:
-End Function
-'------- estraggo colonna da matrice --------------------------------'
-Public Function getDim(facet As Variant, col As Long) As Variant()
-    ReDim sel((UBound(facet) + 1) / 3 - 1)
-    Dim i As Long
-    For i = 0 To ((UBound(facet, 1) + 1) / 3 - 1)
-        sel(i) = facet(3 * i + col)
-    Next
-    getDim = sel
 End Function

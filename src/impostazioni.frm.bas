@@ -1,57 +1,15 @@
 Option Explicit
 
 Private Sub inizializzaFrese(ByRef cbox As ComboBox)
-    With cbox
-        .AddItem "ANTE-R10"
-        .AddItem "ANTE-S10"
-        .AddItem "CODA-15"
-        .AddItem "CODA-GIM"
-        .AddItem "DOPPIOR6"
-        .AddItem "F-LAM150"
-        .AddItem "F12SXNEG"
-        .AddItem "FINIT-18"
-        .AddItem "FINIT-20"
-        .AddItem "FRE-12SX"
-        .AddItem "FRE-16"
-        .AddItem "FRE-16CO"
-        .AddItem "FRE-16SX"
-        .AddItem "FRE-18"
-        .AddItem "FRE-3ALL"
-        .AddItem "FRE-3NEG"
-        .AddItem "FRE-3POS"
-        .AddItem "FRE-4"
-        .AddItem "FRE-5ALL"
-        .AddItem "FRE-5NEG"
-        .AddItem "FRE-6"
-        .AddItem "FRE-6-SX"
-        .AddItem "FRE-6LAS"
-        .AddItem "FRE-8-DX"
-        .AddItem "FRE-INC"
-        .AddItem "FRE-INCA"
-        .AddItem "FRE-INCI"
-        .AddItem "FRE-R10"
-        .AddItem "FRE-SAG"
-        .AddItem "FRE-SGR"
-        .AddItem "FRE-TR5"
-        .AddItem "FRE-TR6"
-        .AddItem "FRE-TR8"
-        .AddItem "FRESGR12"
-        .AddItem "G-R6.35"
-        .AddItem "G-R9.5"
-        .AddItem "GU-RA-R6"
-        .AddItem "INCA-3"
-        .AddItem "LAMA-160"
-        .AddItem "R-12.7"
-        .AddItem "R-6.35"
-        .AddItem "SMUSSO45"
-        .AddItem "SOFF-DX"
-        .AddItem "SOFF-SX"
-        .AddItem "SVUOTAM"
-        .AddItem "FR45D38"
-        .AddItem "F-8DXNEG"
-        .AddItem "FR-12PND"
-        .AddItem "FR-16PND"
-    End With
+    'le frese della macchina (UTENSILI.DAT) che hanno il file in Frese mie, in ordine alfabetico.
+    'Prima l'elenco era scritto qui a mano e a ogni cambio di tecnologia si raddoppiava
+    Dim nomi As Variant: nomi = elencoFrese(LSS.MyDir)
+    Dim k As Long
+    cbox.Clear
+    If IsEmpty(nomi) Then Exit Sub
+    For k = LBound(nomi) To UBound(nomi)
+        cbox.AddItem nomi(k)
+    Next k
 End Sub
 
 
@@ -158,6 +116,11 @@ Private Sub UserForm_Activate()
     Errore_Linea.Value = INFO.FEATURE_info.linErr
     Errore_Facet.Value = INFO.FEATURE_info.facetErr
     Errore_Area.Value = INFO.FEATURE_info.Aerr
+    '----------- SVASATURE ----------------------
+    inizializzaFrese Svasa_Fresa
+    Svasa_Fresa.AddItem "", 0
+    Svasa_Fresa.Value = INFO.SVASA_info.Fsvasa
+    Svasa_Info.Caption = descriviSvasatore(INFO.SVASA_info.Fsvasa)
 End Sub
 
 '----------- features + operazioni ----------------------------'
@@ -406,7 +369,7 @@ End Sub
 '----------- aggiorno errore area ---------------------------'
 Private Sub Errore_Area_AfterUpdate()
     If Errore_Area.Value <> "" Then
-        INFO.FEATURE_info.Aerr = CDbl(Replace(Errore_Area.Value, ".", ","))
+        INFO.FEATURE_info.Aerr = str2dou(Errore_Area.Value)
     Else
         INFO.FEATURE_info.Aerr = Empty
     End If
@@ -414,7 +377,7 @@ End Sub
 '----------- aggiorno errore cordale --------------------------'
 Private Sub Errore_Cordale_AfterUpdate()
     If Errore_Cordale.Value <> "" Then
-        INFO.FEATURE_info.cordErr = CDbl(Replace(Errore_Cordale.Value, ".", ","))
+        INFO.FEATURE_info.cordErr = str2dou(Errore_Cordale.Value)
     Else
         INFO.FEATURE_info.cordErr = Empty
     End If
@@ -422,7 +385,7 @@ End Sub
 '----------- aggiorno errore facets ---------------------------'
 Private Sub Errore_Facet_AfterUpdate()
     If Errore_Facet.Value <> "" Then
-        INFO.FEATURE_info.facetErr = CDbl(Replace(Errore_Facet.Value, ".", ","))
+        INFO.FEATURE_info.facetErr = str2dou(Errore_Facet.Value)
     Else
         INFO.FEATURE_info.facetErr = Empty
     End If
@@ -430,7 +393,7 @@ End Sub
 '----------- aggiorno errore lineare --------------------------'
 Private Sub Errore_Linea_AfterUpdate()
     If Errore_Linea.Value <> "" Then
-        INFO.FEATURE_info.linErr = CDbl(Replace(Errore_Linea.Value, ".", ","))
+        INFO.FEATURE_info.linErr = str2dou(Errore_Linea.Value)
     Else
         INFO.FEATURE_info.linErr = Empty
     End If
@@ -438,7 +401,7 @@ End Sub
 '----------- aggiorno Rmax raccordo ---------------------------'
 Private Sub Rmax_AfterUpdate()
     If Rmax.Value <> "" Then
-        INFO.FEATURE_info.cordRmax = CDbl(Replace(Rmax.Value, ".", ","))
+        INFO.FEATURE_info.cordRmax = str2dou(Rmax.Value)
     Else
         INFO.FEATURE_info.cordRmax = Empty
     End If
@@ -486,7 +449,7 @@ End Sub
 '----------- T1P ---------------------------------------------'
 Private Sub T1P_AfterUpdate()
     If T1P.Value <> "" Then
-        INFO.SVUOTA_info.T1P = CDbl(Replace(T1P.Value, ".", ","))
+        INFO.SVUOTA_info.T1P = str2dou(T1P.Value)
     Else
         INFO.SVUOTA_info.T1P = Empty
     End If
@@ -494,7 +457,7 @@ End Sub
 '----------- T2P ---------------------------------------------'
 Private Sub T2P_AfterUpdate()
     If T2P.Value <> "" Then
-        INFO.SVUOTA_info.T2P = CDbl(Replace(T2P.Value, ".", ","))
+        INFO.SVUOTA_info.T2P = str2dou(T2P.Value)
     Else
         INFO.SVUOTA_info.T2P = Empty
     End If
@@ -502,7 +465,7 @@ End Sub
 '----------- T1E ---------------------------------------------'
 Private Sub T1E_AfterUpdate()
     If T1E.Value <> "" Then
-        INFO.SVUOTA_info.T1E = CDbl(Replace(T1E.Value, ".", ","))
+        INFO.SVUOTA_info.T1E = str2dou(T1E.Value)
     Else
         INFO.SVUOTA_info.T1E = Empty
     End If
@@ -510,7 +473,7 @@ End Sub
 '----------- T2E ---------------------------------------------'
 Private Sub T2E_AfterUpdate()
     If T2E.Value <> "" Then
-        INFO.SVUOTA_info.T2E = CDbl(Replace(T2E.Value, ".", ","))
+        INFO.SVUOTA_info.T2E = str2dou(T2E.Value)
     Else
         INFO.SVUOTA_info.T2E = Empty
     End If
@@ -518,7 +481,7 @@ End Sub
 '----------- T1F1 ---------------------------------------------'
 Private Sub T1F1_AfterUpdate()
     If T1F1.Value <> "" Then
-        INFO.SVUOTA_info.T1F1 = CDbl(Replace(T1F1.Value, ".", ","))
+        INFO.SVUOTA_info.T1F1 = str2dou(T1F1.Value)
     Else
         INFO.SVUOTA_info.T1F1 = Empty
     End If
@@ -526,7 +489,7 @@ End Sub
 '----------- T2F1 ---------------------------------------------'
 Private Sub T2F1_AfterUpdate()
     If T2F1.Value <> "" Then
-        INFO.SVUOTA_info.T2F1 = CDbl(Replace(T2F1.Value, ".", ","))
+        INFO.SVUOTA_info.T2F1 = str2dou(T2F1.Value)
     Else
         INFO.SVUOTA_info.T2F1 = Empty
     End If
@@ -534,7 +497,7 @@ End Sub
 '----------- T1F2 ---------------------------------------------'
 Private Sub T1F2_AfterUpdate()
     If T1F2.Value <> "" Then
-        INFO.SVUOTA_info.T1F2 = CDbl(Replace(T1F2.Value, ".", ","))
+        INFO.SVUOTA_info.T1F2 = str2dou(T1F2.Value)
     Else
         INFO.SVUOTA_info.T1F2 = Empty
     End If
@@ -542,7 +505,7 @@ End Sub
 '----------- T2F2 ---------------------------------------------'
 Private Sub T2F2_AfterUpdate()
     If T2F2.Value <> "" Then
-        INFO.SVUOTA_info.T2F2 = CDbl(Replace(T2F2.Value, ".", ","))
+        INFO.SVUOTA_info.T2F2 = str2dou(T2F2.Value)
     Else
         INFO.SVUOTA_info.T2F2 = Empty
     End If
@@ -550,7 +513,7 @@ End Sub
 '----------- T1F3 ---------------------------------------------'
 Private Sub T1F3_AfterUpdate()
     If T1F3.Value <> "" Then
-        INFO.SVUOTA_info.T1F3 = CDbl(Replace(T1F3.Value, ".", ","))
+        INFO.SVUOTA_info.T1F3 = str2dou(T1F3.Value)
     Else
         INFO.SVUOTA_info.T1F3 = Empty
     End If
@@ -558,7 +521,7 @@ End Sub
 '----------- T2F3 ---------------------------------------------'
 Private Sub T2F3_AfterUpdate()
     If T2F3.Value <> "" Then
-        INFO.SVUOTA_info.T2F3 = CDbl(Replace(T2F3.Value, ".", ","))
+        INFO.SVUOTA_info.T2F3 = str2dou(T2F3.Value)
     Else
         INFO.SVUOTA_info.T2F3 = Empty
     End If
@@ -566,7 +529,7 @@ End Sub
 '----------- OFFP ---------------------------------------------'
 Private Sub OFFP_AfterUpdate()
     If OFFP.Value <> "" Then
-        INFO.SVUOTA_info.OFFP = CDbl(Replace(OFFP.Value, ".", ","))
+        INFO.SVUOTA_info.OFFP = str2dou(OFFP.Value)
     Else
         INFO.SVUOTA_info.OFFP = Empty
     End If
@@ -574,7 +537,7 @@ End Sub
 '----------- OFFE ---------------------------------------------'
 Private Sub OFFE_AfterUpdate()
     If OFFE.Value <> "" Then
-        INFO.SVUOTA_info.OFFE = CDbl(Replace(OFFE.Value, ".", ","))
+        INFO.SVUOTA_info.OFFE = str2dou(OFFE.Value)
     Else
         INFO.SVUOTA_info.OFFE = Empty
     End If
@@ -582,7 +545,7 @@ End Sub
 '----------- OFF1 ---------------------------------------------'
 Private Sub OFF1_AfterUpdate()
     If OFF1.Value <> "" Then
-        INFO.SVUOTA_info.OFF1 = CDbl(Replace(OFF1.Value, ".", ","))
+        INFO.SVUOTA_info.OFF1 = str2dou(OFF1.Value)
     Else
         INFO.SVUOTA_info.OFF1 = Empty
     End If
@@ -590,7 +553,7 @@ End Sub
 '----------- OFF2 ---------------------------------------------'
 Private Sub OFF2_AfterUpdate()
     If OFF2.Value <> "" Then
-        INFO.SVUOTA_info.OFF2 = CDbl(Replace(OFF2.Value, ".", ","))
+        INFO.SVUOTA_info.OFF2 = str2dou(OFF2.Value)
     Else
         INFO.SVUOTA_info.OFF2 = Empty
     End If
@@ -598,7 +561,7 @@ End Sub
 '----------- OFF3 ---------------------------------------------'
 Private Sub OFF3_AfterUpdate()
     If OFF3.Value <> "" Then
-        INFO.SVUOTA_info.OFF3 = CDbl(Replace(OFF3.Value, ".", ","))
+        INFO.SVUOTA_info.OFF3 = str2dou(OFF3.Value)
     Else
         INFO.SVUOTA_info.OFF3 = Empty
     End If
@@ -614,9 +577,14 @@ Private Sub Squadra_Pretaglio_AfterUpdate()
 End Sub
 '--------------------------------------------------------------'
 Private Sub Squadra_Offset_AfterUpdate()
-    INFO.LAMA_info.Offset = CDbl(Replace(Squadra_Offset.Value, ".", ","))
+    INFO.LAMA_info.Offset = str2dou(Squadra_Offset.Value)
 End Sub
 '------------ GENERALI ----------------------------------------'
 Private Sub Riordina_AfterUpdate()
     LSS.Riordina = Riordina.Value
+End Sub
+'---------------------- SVASATURE ------------------------------------------------'
+Private Sub Svasa_Fresa_AfterUpdate()
+    INFO.SVASA_info.Fsvasa = Svasa_Fresa.Value
+    Svasa_Info.Caption = descriviSvasatore(Svasa_Fresa.Value)
 End Sub

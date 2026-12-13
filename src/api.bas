@@ -20,9 +20,13 @@ Public Function Esegui(Optional ByVal tipo As String = "", Optional ByVal estrai
     readINFO MyDir + "/tecnologie", LSS.tipo, INFO
     drw.ScreenUpdating = False
     Dim SOLID As SolidPart: Set SOLID = drw.SolidParts(1)
+    AVVISI = ""
+    'con piu' solidi EST lavora solo il primo: lo dico
+    If drw.SolidParts.Count > 1 Then AVVISI = "il disegno ha " & drw.SolidParts.Count & " solidi: EST lavora solo il primo" & vbNewLine
     If estraiFeatures Then features.getFeatures SOLID, drw, INFO.FEATURE_info
     If assegnaOperazioni Then operazioni.assegna drw, SOLID, MyDir, INFO
     drw.ScreenUpdating = True
     drw.Refresh
     Esegui = "tipo=" & LSS.tipo & " geometrie=" & drw.Geometries.Count & " operazioni=" & drw.Operations.Count
+    If AVVISI <> "" Then Esegui = Esegui & vbNewLine & "avvisi:" & vbNewLine & AVVISI
 End Function

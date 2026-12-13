@@ -1,4 +1,5 @@
-
+' segno aggiunto a PRF dei segmenti in cima a una parete inclinata (svasature, smussi): resta sull'elemento
+Private Const PRF_OBL As Double = 100000
 '----------- launcher di features ----------------------------------------------'
 Public Function getFeatures(ByRef SOLID As SolidPart, ByRef drw As Drawing, ByRef INFO As infoFEATURES)
     Dim facets As Variant: facets = SOLID.facets(INFO.facetErr)
@@ -44,6 +45,10 @@ Public Function Z_facets(ByRef V As Variant, ByRef drw As Drawing, ByRef Z_lev A
     '----------- proposte di connessioni ----------------------------------------'
     Dim PRPint() As Variant
     Dim PRPest() As Variant
+    'quote dove finisce una parete inclinata (svasatura, smusso): li' comincia quello che sta sotto (fusto, altro cono)
+    Dim Z_giunti() As Variant
+    'oltre questa distanza (vista dall'alto) il terzo vertice non sta sotto lo spigolo: parete inclinata
+    Dim tollObl As Double: tollObl = 2 * INFO.facetErr + 0.01
     For i = LBound(V) To UBound(V) Step 9
         'facets con 3 z uguali non servono per stampare segmenti
         If Not (eq(V(i + 2), V(i + 5)) And eq(V(i + 2), V(i + 8))) Then
@@ -51,35 +56,20 @@ Public Function Z_facets(ByRef V As Variant, ByRef drw As Drawing, ByRef Z_lev A
             If eq(V(i + 2), V(i + 5)) Then
                 'salvo solo i segmenti in alto (non ho doppioni)
                 If V(i + 2) > V(i + 8) Then
-                    If checkPRF(V(i), V(i + 3), V(i + 1), V(i + 4), V(i + 6), V(i + 7)) Then
-                        PRF = V(i + 2) - V(i + 8)
-                    Else
-                        PRF = SOLID.maxZ - SOLID.minZ 'segnale di profondita ininfluente mesh rotta
-                    End If
-                    connections PRPint, V(i), V(i + 1), V(i + 2), V(i + 3), V(i + 4), V(i + 5), PRF, k, i
+                    spigolo PRPint, k, Z_giunti, V(i), V(i + 1), V(i + 2), V(i + 3), V(i + 4), V(i + 5), V(i + 6), V(i + 7), V(i + 8), i, SOLID, tollObl
                 'se P1z = P2z = SOLID.minZ --> lo uso per estrarre profilo da sotto
                 ElseIf eq(V(i + 2), SOLID.minZ) Then
                     connections PRPest, V(i), V(i + 1), SOLID.maxZ, V(i + 3), V(i + 4), SOLID.maxZ, -1, H, i
                 End If
             ElseIf eq(V(i + 5), V(i + 8)) Then
                 If V(i + 5) > V(i + 2) Then
-                    If checkPRF(V(i + 3), V(i + 6), V(i + 4), V(i + 7), V(i), V(i + 1)) Then
-                        PRF = V(i + 5) - V(i + 2)
-                    Else
-                        PRF = SOLID.maxZ - SOLID.minZ 'segnale di profondita ininfluente mesh rotta
-                    End If
-                    connections PRPint, V(i + 3), V(i + 4), V(i + 5), V(i + 6), V(i + 7), V(i + 8), PRF, k, i
+                    spigolo PRPint, k, Z_giunti, V(i + 3), V(i + 4), V(i + 5), V(i + 6), V(i + 7), V(i + 8), V(i), V(i + 1), V(i + 2), i, SOLID, tollObl
                 ElseIf eq(V(i + 5), SOLID.minZ) Then
                     connections PRPest, V(i + 3), V(i + 4), SOLID.maxZ, V(i + 6), V(i + 7), SOLID.maxZ, -1, H, i
                 End If
             ElseIf eq(V(i + 2), V(i + 8)) Then
                 If V(i + 2) > V(i + 5) Then
-                    If checkPRF(V(i), V(i + 6), V(i + 1), V(i + 7), V(i + 3), V(i + 4)) Then
-                        PRF = V(i + 2) - V(i + 5)
-                    Else
-                        PRF = SOLID.maxZ - SOLID.minZ 'segnale di profondita ininfluente mesh rotta
-                    End If
-                    connections PRPint, V(i), V(i + 1), V(i + 2), V(i + 6), V(i + 7), V(i + 8), PRF, k, i
+                    spigolo PRPint, k, Z_giunti, V(i), V(i + 1), V(i + 2), V(i + 6), V(i + 7), V(i + 8), V(i + 3), V(i + 4), V(i + 5), i, SOLID, tollObl
                 ElseIf eq(V(i + 2), SOLID.minZ) Then
                     connections PRPest, V(i), V(i + 1), SOLID.maxZ, V(i + 6), V(i + 7), SOLID.maxZ, -1, H, i
                 End If
@@ -91,18 +81,6 @@ Public Function Z_facets(ByRef V As Variant, ByRef drw As Drawing, ByRef Z_lev A
     Next i
     '--------- ordino i livelli di Z (per prendere livello sotto) ------------------'
     Quicksort Z_lev, LBound(Z_lev), UBound(Z_lev)
-    'livelli anche dai bordi orizzontali dei facet obliqui (giunzioni cono-cono)
-    Dim Z_lev2() As Variant
-    Dim q As Long
-    For q = LBound(Z_lev) To UBound(Z_lev)
-        newItem Z_lev2, Z_lev(q)
-    Next q
-    If Not Not (PRPint) Then
-        For q = LBound(PRPint, 2) To UBound(PRPint, 2)
-            If Not IsInArray(Z_lev2, PRPint(2, q)) Then newItem Z_lev2, PRPint(2, q)
-        Next q
-    End If
-    Quicksort Z_lev2, LBound(Z_lev2), UBound(Z_lev2)
     Dim minZ As Double: minZ = Z_lev(0)
     Dim maxZ As Double: maxZ = Z_lev(UBound(Z_lev))
     
@@ -111,15 +89,21 @@ Public Function Z_facets(ByRef V As Variant, ByRef drw As Drawing, ByRef Z_lev A
     Dim dict As Object: Set dict = CreateObject("Scripting.Dictionary")
     'dizionario per salvare indici di V da cancellare
     Dim Vdict As Object: Set Vdict = CreateObject("Scripting.Dictionary")
-    'stampo solo segmenti che appartengono a piano e controllo se path vuoto (valgono anche aperti)
+    Dim chiave As String
+    'stampo i segmenti che stanno su un piano, e quelli che partono da una giunzione (il fusto o un secondo
+    'cono sotto una svasatura); controllo se path vuoto (valgono anche aperti).
+    'Il segmento in cima a una parete inclinata porta nell'attributo PRF anche il segno PRF_OBL e la corsa in pianta
+    '(codificaObl): l'attributo dell'elemento e' l'unica cosa che arriva sicura fino al profilo
     Dim emptyPathInt As Boolean: emptyPathInt = True
     If Not Not (PRPint) Then
         For i = LBound(PRPint, 2) To UBound(PRPint, 2)
-            If IsInArray(Z_lev2, PRPint(2, i)) Then
-                geoInt.AddLineWithAttribute PRPint(0, i), PRPint(1, i), PRPint(2, i), PRPint(3, i), PRPint(4, i), PRPint(5, i), "PRF", PRPint(6, i)
+            If IsInArray(Z_lev, PRPint(2, i)) Or IsInArray(Z_giunti, PRPint(2, i)) Then
+                geoInt.AddLineWithAttribute PRPint(0, i), PRPint(1, i), PRPint(2, i), PRPint(3, i), PRPint(4, i), PRPint(5, i), "PRF", _
+                    IIf(PRPint(8, i), codificaObl(PRPint(6, i), PRPint(9, i)), PRPint(6, i))
                 'aggiorno dizionario con V stampati
-                Vdict(Low(PRPint(0, i), PRPint(3, i)) & "_" & Low(PRPint(1, i), PRPint(4, i)) & "_" & Low(PRPint(2, i), PRPint(5, i)) & "_" & _
-                            Up(PRPint(0, i), PRPint(3, i)) & "_" & Up(PRPint(1, i), PRPint(4, i)) & "_" & Up(PRPint(2, i), PRPint(5, i))) = PRPint(7, i)
+                chiave = Low(PRPint(0, i), PRPint(3, i)) & "_" & Low(PRPint(1, i), PRPint(4, i)) & "_" & Low(PRPint(2, i), PRPint(5, i)) & "_" & _
+                            Up(PRPint(0, i), PRPint(3, i)) & "_" & Up(PRPint(1, i), PRPint(4, i)) & "_" & Up(PRPint(2, i), PRPint(5, i))
+                Vdict(chiave) = PRPint(7, i)
                 emptyPathInt = False
             End If
         Next
@@ -135,22 +119,44 @@ Public Function Z_facets(ByRef V As Variant, ByRef drw As Drawing, ByRef Z_lev A
         For Each pat In patsInt
             If pat.Closed = True Then
                 '-------- profondità elemento meno fondo per archi (e cerchi) ------'
+                'un profilo tutto in cima a pareti inclinate (svasatura) prende l'altezza del cono;
+                'in un profilo misto gli elementi inclinati non contano, come prima (segnale di spessore)
                 PRF = SOLID.maxZ - SOLID.minZ
+                Dim prfObl As Double: prfObl = SOLID.maxZ - SOLID.minZ
+                Dim nObl As Long: nObl = 0
+                Dim nElem As Long: nElem = 0
+                Dim corsaTot As Double: corsaTot = 0
+                Dim prfE As Double, corsaE As Double
                 For Each elem In pat.Elements
-                    If elem.Attribute("PRF") < PRF Then
+                    nElem = nElem + 1
+                    If elem.Attribute("PRF") >= PRF_OBL / 2 Then
+                        nObl = nObl + 1
+                        decodificaObl elem.Attribute("PRF"), prfE, corsaE
+                        If prfE < prfObl Then prfObl = prfE
+                        corsaTot = corsaTot + corsaE
+                    ElseIf elem.Attribute("PRF") < PRF Then
                         PRF = elem.Attribute("PRF")
                     End If
                 Next elem
+                pat.Attribute("obliquo") = 0
+                If nObl > 0 And nObl = nElem Then
+                    PRF = prfObl
+                    pat.Attribute("obliquo") = 1
+                    'di quanto la parete rientra scendendo di PRF: con PRF da' l'angolo della svasatura
+                    pat.Attribute("corsa") = corsaTot / nObl
+                End If
                 'PRF = pat.Elements(1).Attribute("PRF") 'non 100% sicuro ma probabile
                 pat.FitLines INFO.linErr
                 pat.FitArcs INFO.cordErr, INFO.cordRmax
+                'FitArcs lascia a pezzi i cerchi piccoli (poligono di faccette) o interrotti da un altro foro
+                cerchioDaFaccette pat, drw, tollObl
                 '------------- aggiorno il dict con archi già fittati ----------------------------'
                 For Each elem In pat.Elements
                     'rimuovo da V i punti usati --> leggo dal dizionario
                     RemoveUsed V, Vdict(Low(elem.StartXG, elem.EndXG) & "_" & Low(elem.StartYG, elem.EndYG) & "_" & Low(elem.StartZG, elem.EndZG) & "_" & _
                             Up(elem.StartXG, elem.EndXG) & "_" & Up(elem.StartYG, elem.EndYG) & "_" & Up(elem.StartZG, elem.EndZG))
-                    'riassegno profondità persa a nuovo arco
-                    If elem.IsArc Then
+                    'riassegno profondità persa a nuovo arco (e tolgo il segno di parete inclinata)
+                    If elem.IsArc Or elem.Attribute("PRF") >= PRF_OBL / 2 Then
                         dict(Low(elem.StartXG, elem.EndXG) & "_" & Low(elem.StartYG, elem.EndYG) & "_" & _
                             Up(elem.StartXG, elem.EndXG) & "_" & Up(elem.StartYG, elem.EndYG)) = PRF
                     Else
@@ -158,9 +164,12 @@ Public Function Z_facets(ByRef V As Variant, ByRef drw As Drawing, ByRef Z_lev A
                             Up(elem.StartXG, elem.EndXG) & "_" & Up(elem.StartYG, elem.EndYG)) = elem.Attribute("PRF")
                     End If
                 Next elem
-                pat.Attribute(Z_TOP) = pat.Elements(1).CenterZG  'livello sopra
-                pat.Attribute(Z_BOTTOM) = pat.Elements(1).CenterZG - PRF  'livello sotto
-                pat.SetWorkPlane SOPRA 'setto workplane senno fa casino
+                'quota del profilo: StartZG vale per linee e archi (CenterZG solo per gli archi: con le linee dava 0)
+                pat.Attribute(Z_TOP) = pat.Elements(1).StartZG  'livello sopra
+                pat.Attribute(Z_BOTTOM) = pat.Elements(1).StartZG - PRF  'livello sotto
+                'porto il profilo sul piano di cima tenendolo dov'e' in pianta (SetWorkPlane reinterpreta le
+                'coordinate senza convertirle: un profilo sotto la cima finiva spostato dell'origine del piano)
+                pat.ProjectGeometryToParallelWorkPlane SOPRA
             Else
                 'non mi servono i path aperti --> cancello
                 pat.Delete
@@ -184,71 +193,77 @@ Public Function Z_facets(ByRef V As Variant, ByRef drw As Drawing, ByRef Z_lev A
     Dim Lint, Lest As Double
     Lint = 0
     Lest = 0
+    'prima decido per tutti da dove si raggiungono (con le quote di partenza), poi cambio quote e scarto:
+    'cosi' nessun profilo perde il genitore a meta' giro
+    Dim cerchio As Boolean, ragg As Boolean, zInizio As Double
+    Dim zDa() As Double: ReDim zDa(1 To patsInt.Count)
+    Dim raggiunto() As Boolean: ReDim raggiunto(1 To patsInt.Count)
+    For i = 1 To patsInt.Count
+        If patsInt(i).length > 0 Then
+            raggiunto(i) = raggiungibile(patsInt(i), patsInt, SOLID.maxZ, 0, zInizio)
+            zDa(i) = zInizio
+        End If
+    Next i
     'profilo con lunghezza massima da patsMax
     For i = 1 To patsInt.Count
         '----------- assegno proprietà -----------------------------------------------'
         If patsInt(i).length > 0 Then
-                            'cerchio completo: profondita del fusto o span del cono
-              Dim isCirc As Boolean
-              Dim rC As Double: rC = 0
-              Dim cz As Double: cz = 0
-              Dim cx As Double: cx = 0
-              Dim cy2 As Double: cy2 = 0
-              isCirc = False
-              If patsInt(i).Elements.Count = 1 And patsInt(i).Elements(1).IsArc And eq(patsInt(i).Elements(1).IncludedAngle, 360) Then
-                    isCirc = True
-                    rC = patsInt(i).Elements(1).Radius
-                    cz = patsInt(i).Elements(1).CenterZG
-                    cx = patsInt(i).Elements(1).CenterXG
-                    cy2 = patsInt(i).Elements(1).CenterYG
-              End If
-              Dim shaftB As Variant: shaftB = Empty
-              Dim coneS As Variant: coneS = Empty
-              If isCirc Then
-                    shaftB = ShaftBottomZ(V, cx, cy2, rC, cz)
-                    coneS = ConeSpanZ9(V, cx, cy2, rC, cz)
-              End If
-              If isCirc And Not IsEmpty(shaftB) Then
-                    If cz <= SOLID.minZ + 0.01 Then
-                        patsInt(i).Delete
+              cerchio = patsInt(i).Elements.Count = 1 And patsInt(i).Elements(1).IsArc And eq(patsInt(i).Elements(1).IncludedAngle, 360)
+              ragg = raggiunto(i)
+              'sotto una parete inclinata che non si lavora si comincia dalla cima della catena
+              If ragg And patsInt(i).Attribute("obliquo") <> 1 Then patsInt(i).Attribute(Z_TOP) = zDa(i)
+              If patsInt(i).Attribute("obliquo") = 1 Then
+                    'parete inclinata tutto intorno: svasatura (cerchio) o smusso (altre forme), fino al fondo del cono;
+                    'se non si raggiunge dall'alto (raccordo sul fondo, cono visto da sotto) non e' una lavorazione da qui
+                    If Not ragg Then
+                        patsInt(i).Attribute("scarta") = 1
+                    ElseIf cerchio Then
+                        patsInt(i).Attribute("tipo") = "SVASA"
+                        Set lyr = drw.CreateLayer("SVASA")
+                        patsInt(i).SetLayer lyr
                     Else
+                        patsInt(i).Attribute("tipo") = "SMUSSO"
+                        Set lyr = drw.CreateLayer("SMUSSO")
+                        patsInt(i).SetLayer lyr
+                    End If
+              ElseIf cerchio And isForo(Round(2 * patsInt(i).Elements(1).Radius, 0)) Then
+                    'foro sulla faccia superiore, o sul fondo di un profilo che si lavora dall'alto (lamatura,
+                    'fusto sotto una svasatura); i fori che partono da sotto non si fanno da qui
+                    If ragg Then
                         patsInt(i).Attribute("tipo") = "CV"
-                        patsInt(i).Attribute(Z_BOTTOM) = shaftB
-                        Set lyr = drw.CreateLayer("FORID" & CStr(Round(2 * rC, 0)))
+                        '----------------- setto layer FORO ------------------------------------------'
+                        Set lyr = drw.CreateLayer("FORID" & CStr(Round(2 * patsInt(i).Elements(1).Radius, 0)))
                         patsInt(i).SetLayer lyr
                         patsInt(i).Group = 1
                         patsInt(i).Attribute("used") = 0
-                    End If
-              ElseIf isCirc And Not IsEmpty(coneS) Then
-                    patsInt(i).Attribute("tipo") = "SVASA"
-                    patsInt(i).Attribute(Z_BOTTOM) = cz - coneS
-                    Set lyr = drw.CreateLayer("SVASA")
-                    patsInt(i).SetLayer lyr
-              ElseIf isCirc And isForo(Round(2 * rC, 0)) Then
-                    If cz <= SOLID.minZ + 0.01 Or cz < SOLID.maxZ - 0.01 Then
-                        patsInt(i).Delete
                     Else
-                        patsInt(i).Attribute("tipo") = "CV"
-                        Set lyr = drw.CreateLayer("FORID" & CStr(Round(2 * rC, 0)))
-                        patsInt(i).SetLayer lyr
-                        patsInt(i).Group = 1
-                        patsInt(i).Attribute("used") = 0
+                        patsInt(i).Attribute("scarta") = 1
                     End If
+              'svuotamento interno (sicuramente chiuso poi correggo)
               Else
                     patsInt(i).Attribute("tipo") = "PCI"
                     If eq(patsInt(i).Attribute(Z_BOTTOM) - SOLID.minZ, 0) Then
+                        '---------- setto layer INT --------------------------------------'
                         Set lyr = drw.CreateLayer("INT")
                         patsInt(i).SetLayer lyr
                     Else
+                        '---------- setto layer SVUOTAM -----------------------------------'
                         Set lyr = drw.CreateLayer("SVUOTA")
                         patsInt(i).SetLayer lyr
                     End If
               End If
         End If
-        '------------- ricerca massimo ------------------------------------------------'
+        '------------- ricerca massimo (non uno smusso: il bordo inclinato sta fuori dal profilo vero) ----'
         If patsInt(i).length > Lint Then
-            Lint = patsInt(i).length
-            iInt = i
+            If patsInt(i).Attribute("obliquo") <> 1 And patsInt(i).Attribute("scarta") <> 1 Then
+                Lint = patsInt(i).length
+                iInt = i
+            End If
+        End If
+    Next i
+    For i = 1 To patsInt.Count
+        If patsInt(i).length > 0 Then
+            If patsInt(i).Attribute("scarta") = 1 Then patsInt(i).Delete
         End If
     Next i
     '-------------- profilo con lunghezza massima da patsEst --------------------------'
@@ -611,9 +626,9 @@ Public Function svuotaEXT(ByRef drw As Drawing, ByRef pInt As Paths, ByRef EST A
     End If
 End Function
 '------- aggiorno PROPOSAL di connessioni che poi verifico ----------------------'
-Private Function connections(ByRef PROPOSAL As Variant, X1, y1, Z1, X2, y2, Z2, PRF As Variant, ByRef k As Long, Optional indx As Variant)
-    'propongo delle connessioni
-    ReDim Preserve PROPOSAL(7, k) As Variant
+Private Function connections(ByRef PROPOSAL As Variant, X1, y1, Z1, X2, y2, Z2, PRF As Variant, ByRef k As Long, Optional indx As Variant, Optional obliquo As Boolean = False, Optional corsa As Double = 0)
+    'propongo delle connessioni (8: segmento in cima a una parete inclinata, 9: di quanto la parete rientra in pianta)
+    ReDim Preserve PROPOSAL(9, k) As Variant
     PROPOSAL(0, k) = X1
     PROPOSAL(1, k) = y1
     PROPOSAL(2, k) = Z1
@@ -622,6 +637,8 @@ Private Function connections(ByRef PROPOSAL As Variant, X1, y1, Z1, X2, y2, Z2, 
     PROPOSAL(5, k) = Z2
     PROPOSAL(6, k) = PRF
     PROPOSAL(7, k) = indx
+    PROPOSAL(8, k) = obliquo
+    PROPOSAL(9, k) = corsa
     k = k + 1
 End Function
 '------- confronto due path per verificare se uguali (x componente) -------------'
@@ -778,104 +795,6 @@ Public Function isForo(D As Double) As Boolean
         Exit Function
     End If
 End Function
-'-------------- estraggo livelli Z da punti ----------------------------'
-Public Function levels(facet As Variant) As Variant
-    Dim Z() As Variant: Z = getDim(facet, 2)
-    ReDim Z_levels(0) As Variant
-    Dim i As Long: i = 0
-    Dim j As Long: j = 0
-    For i = 0 To UBound(Z, 1)
-      If Not IsInArray(Z_levels, CDbl(Z(i))) Then
-          ReDim Preserve Z_levels(j)
-          Z_levels(j) = Z(i)
-          j = j + 1
-      End If
-    Next
-    levels = Z_levels
-End Function
-'------ estraggo punti uguali a riferimento in una dimensione -----------------'
-Private Function filter(facet As Variant, dimension As Integer, ref As Double, Optional EPS As Double = 0) As Variant
-    Dim i As Long: i = 0
-    Dim j As Long: j = 2
-    Dim tmp() As Variant
-    For i = 0 To (UBound(facet) - 2) Step 3
-        If Abs(facet(i + dimension) - ref) <= EPS Then
-            ReDim Preserve tmp(j)
-            tmp(j - 2) = facet(i)
-            tmp(j - 1) = facet(i + 1)
-            tmp(j) = facet(i + 2)
-            j = j + 3
-        End If
-        filter = tmp
-    Next
-End Function
-'--------- estraggo facets per definire superficie (opt) ----------------------'
-Public Function CopyFacetsToPolylines(V As Variant)
-    Dim i As Long, N As Long
-    N = UBound(V)
-    For i = 0 To N Step 9
-        Dim p As PolyLine
-        Set p = App.ActiveDrawing.Create3DPolyline(V(i), V(i + 1), V(i + 2))
-        p.AddLine V(i + 3), V(i + 4), V(i + 5)
-        p.AddLine V(i + 6), V(i + 7), V(i + 8)
-        p.AddLine V(i), V(i + 1), V(i + 2)
-        p.Finish
-    Next i
-End Function
-'----------- muovi facet in origine (opt) ----------------------------------'
-Public Function toOrigin(ByRef facets As Variant, dx, dy, dZ As Double) As Variant
-    Dim i As Long
-    For i = 0 To UBound(facets) Step 3
-        facets(i) = facets(i) - dx
-        facets(i + 1) = facets(i + 1) - dy
-        facets(i + 2) = facets(i + 2) - dZ
-    Next
-    toOrigin = facets
-End Function
-'---- max su facets: [facets,val,dimensiond di val,dimensione dove cerco max] (opt) -----'
-Public Function maxFacetAt(V, val_1, dimVal_1, val_2, dimVal_2, dimMax As Variant) As Variant
-    maxFacetAt = -10000
-    For i = 0 To (UBound(V) - 2) Step 3
-        If eq(V(i + dimVal_1), val_1) And eq(V(i + dimVal_2), val_2) Then
-            If V(i + dimMax) > maxFacetAt Then
-                maxFacetAt = V(i + dimMax)
-            End If
-        End If
-    Next
-End Function
-'------- estrae punti appartenenti a faccia selezionata (otp) ---------------'
-Private Function getFace(facet As Variant, face As Integer) As Variant
-    Dim ref As Double
-    Dim dimension As Integer
-    'seleziono i parametri per faccia scelta
-    Select Case face
-        'faccia sopra
-        Case 1
-            dimension = 2
-            ref = Max(getDim(facet, 2))
-        'faccia frontale
-        Case 2
-            dimension = 1
-            ref = Min(getDim(facet, 1))
-        'faccia destra
-        Case 3
-            dimension = 0
-            ref = Max(getDim(facet, 0))
-        'faccia dietro
-        Case 4
-            dimension = 1
-            ref = Max(getDim(facet, 1))
-        'faccia sinistra
-        Case 5
-            dimension = 0
-            ref = Min(getDim(facet, 0))
-        'faccia sotto (non pensoserve)
-        Case 6
-            dimension = 2
-            ref = Min(getDim(facet, 2))
-    End Select
-    getFace = filter(facet, dimension, ref, 0.01)
-End Function
 '--------- stampo lato con ricerca in grafo (opt) ---------------------------------'
 'buono con pochi nodi dopo esplode ma è figo
 Private Function trovato(p As Variant, S As Variant, g As Variant, X As Variant, ByRef used As Variant, ByRef k As Long, ByRef coda As Variant, newCoda As Variant) As Integer
@@ -945,118 +864,115 @@ Private Function trovato(p As Variant, S As Variant, g As Variant, X As Variant,
     Next
 End Function
 
-Public Function RadOn(X As Double, y As Double, cx As Double, cy As Double, r As Double) As Boolean
-    Const TOLR As Double = 0.3
-    Dim dx As Double: dx = X - cx
-    Dim dy As Double: dy = y - cy
-    RadOn = Abs(Sqr(dx * dx + dy * dy) - r) <= TOLR
-End Function
-Public Function ConeWall(ByVal X1 As Double, ByVal y1 As Double, ByVal x3 As Double, ByVal y3 As Double, ByVal X2 As Double, ByVal y2 As Double) As Boolean
-    Const TOLC As Double = 0.001
-    ConeWall = False
-    If (Abs(X1 - x3) > TOLC Or Abs(y1 - y3) > TOLC) And (Abs(X2 - x3) > TOLC Or Abs(y2 - y3) > TOLC) Then
-        ConeWall = True
+'----- triangolo con lo spigolo orizzontale A-B in alto e il terzo vertice C sotto: la parete sotto lo spigolo -----'
+' parete verticale: C sta sulla retta A-B vista dall'alto, la profondita' e' l'altezza della parete (come sempre);
+' parete inclinata (svasatura, smusso): la profondita' e' quanto scende il triangolo, e la quota di C diventa una
+' giunzione, perche' il fusto sotto un cono non ha una faccia orizzontale da cui prendere il livello
+Private Sub spigolo(ByRef PRPint As Variant, ByRef k As Long, ByRef Z_giunti As Variant, xa, ya, za, xb, yb, zb, xc, yc, zc, i As Long, SOLID As SolidPart, tollObl As Double)
+    Dim PRF As Double
+    Dim corsa As Double: corsa = fuoriRetta(xa, ya, xb, yb, xc, yc)
+    Dim obl As Boolean: obl = corsa > tollObl
+    If obl Then
+        PRF = za - zc
+        newItem Z_giunti, zc
+    ElseIf checkPRF(xa, xb, ya, yb, xc, yc) Then
+        PRF = za - zc
+    Else
+        PRF = SOLID.maxZ - SOLID.minZ 'segnale di profondita ininfluente mesh rotta
     End If
+    connections PRPint, xa, ya, za, xb, yb, zb, PRF, k, i, obl, IIf(obl, corsa, 0)
+End Sub
+'----- profilo chiuso che e' un cerchio fatto a pezzi: archi con lo stesso centro e raggio, o poligono di faccette ---'
+'      (almeno 6 lati) con i vertici sul cerchio e i lati che se ne staccano meno di toll. Lo sostituisco col cerchio
+'      vero, alla stessa quota. Un poligono vero (esagono, ottagono) si stacca molto di piu' e resta com'e'
+Private Function cerchioDaFaccette(ByRef pat As path, ByRef drw As Drawing, toll As Double) As Boolean
+    Dim e As Element, n As Long, nArc As Long
+    Dim cx As Double, cy As Double, r As Double
+    n = pat.Elements.Count
+    If n < 2 Then Exit Function
+    For Each e In pat.Elements
+        If e.IsArc Then
+            If nArc = 0 Then
+                cx = e.CenterXG: cy = e.CenterYG: r = e.Radius
+            End If
+            nArc = nArc + 1
+        End If
+    Next e
+    If nArc = 0 Then
+        If n < 6 Then Exit Function
+        For Each e In pat.Elements
+            cx = cx + e.StartXG: cy = cy + e.StartYG
+        Next e
+        cx = cx / n: cy = cy / n
+        For Each e In pat.Elements
+            r = r + Sqr((e.StartXG - cx) ^ 2 + (e.StartYG - cy) ^ 2)
+        Next e
+        r = r / n
+    End If
+    If r <= toll Then Exit Function
+    Dim giro As Double, s As Double
+    For Each e In pat.Elements
+        If Abs(Sqr((e.StartXG - cx) ^ 2 + (e.StartYG - cy) ^ 2) - r) > toll Then Exit Function
+        If e.IsArc Then
+            If Sqr((e.CenterXG - cx) ^ 2 + (e.CenterYG - cy) ^ 2) > toll Or Abs(e.Radius - r) > toll Then Exit Function
+            giro = giro + Abs(e.IncludedAngle)
+        Else
+            'freccia: quanto il lato si stacca dal cerchio a meta'
+            If r - Sqr(((e.StartXG + e.EndXG) / 2 - cx) ^ 2 + ((e.StartYG + e.EndYG) / 2 - cy) ^ 2) > toll Then Exit Function
+            s = Sqr((e.EndXG - e.StartXG) ^ 2 + (e.EndYG - e.StartYG) ^ 2) / (2 * r)
+            If s >= 1 Then Exit Function
+            giro = giro + 2 * Atn(s / Sqr(1 - s * s)) * 180 / pi
+        End If
+    Next e
+    'un giro solo, tutto intorno al centro
+    If Abs(giro - 360) > 1 Then Exit Function
+    pat.ReplaceElements drw.CreateCircle(2 * r, cx, cy)
+    cerchioDaFaccette = True
 End Function
-Public Function ShaftBottomZ(ByRef V As Variant, cx As Double, cy As Double, r As Double, cz As Double) As Variant
-    ShaftBottomZ = Empty
-    Const TOLXY As Double = 0.01
-    Const TOLZ As Double = 0.3
-    Dim i As Long
-    Dim xa As Double, ya As Double, za As Double
-    Dim xb As Double, yb As Double, zb As Double
-    Dim zt As Double, zbm As Double
-    For i = LBound(V) To UBound(V) Step 9
-        xa = V(i): ya = V(i + 1): za = V(i + 2)
-        xb = V(i + 3): yb = V(i + 4): zb = V(i + 5)
-        If Abs(xa - xb) <= TOLXY And Abs(ya - yb) <= TOLXY Then
-            zt = za: zbm = zb
-            If zbm > zt Then
-                zt = zb: zbm = za
-            End If
-            If RadOn(xa, ya, cx, cy, r) Then
-                If Abs(zt - cz) <= TOLZ And zbm < cz - TOLZ Then
-                    ShaftBottomZ = zbm
-                    Exit Function
-                End If
-            End If
-        End If
-        xa = V(i + 3): ya = V(i + 4): za = V(i + 5)
-        xb = V(i + 6): yb = V(i + 7): zb = V(i + 8)
-        If Abs(xa - xb) <= TOLXY And Abs(ya - yb) <= TOLXY Then
-            zt = za: zbm = zb
-            If zbm > zt Then
-                zt = zb: zbm = za
-            End If
-            If RadOn(xa, ya, cx, cy, r) Then
-                If Abs(zt - cz) <= TOLZ And zbm < cz - TOLZ Then
-                    ShaftBottomZ = zbm
-                    Exit Function
-                End If
-            End If
-        End If
-        xa = V(i): ya = V(i + 1): za = V(i + 2)
-        xb = V(i + 6): yb = V(i + 7): zb = V(i + 8)
-        If Abs(xa - xb) <= TOLXY And Abs(ya - yb) <= TOLXY Then
-            zt = za: zbm = zb
-            If zbm > zt Then
-                zt = zb: zbm = za
-            End If
-            If RadOn(xa, ya, cx, cy, r) Then
-                If Abs(zt - cz) <= TOLZ And zbm < cz - TOLZ Then
-                    ShaftBottomZ = zbm
-                    Exit Function
-                End If
-            End If
-        End If
-    Next i
+'----- attributo PRF di un segmento in cima a una parete inclinata: PRF_OBL + corsa (al centesimo) * 1000 + PRF -----'
+'      (PRF sotto 1000 mm, corsa sotto 1000 mm: i tre pezzi non si toccano)
+Private Function codificaObl(PRF As Variant, corsa As Variant) As Double
+    codificaObl = PRF_OBL + Round(corsa * 100, 0) * 1000 + PRF
 End Function
-Public Function ConeSpanZ9(ByRef V As Variant, cx As Double, cy As Double, r As Double, cz As Double) As Variant
-    Dim i As Long
-    Dim xa As Double, ya As Double, za As Double
-    Dim xb As Double, yb As Double, zb As Double
-    Dim xc As Double, yc As Double, zc As Double
-    Dim zh As Double, zs As Double, midx As Double, midy As Double
-    ConeSpanZ9 = Empty
-    For i = LBound(V) To UBound(V) Step 9
-        xa = V(i)
-        ya = V(i + 1)
-        za = V(i + 2)
-        xb = V(i + 3)
-        yb = V(i + 4)
-        zb = V(i + 5)
-        xc = V(i + 6)
-        yc = V(i + 7)
-        zc = V(i + 8)
-        If Abs(za - zb) < 0.01 And ConeWall(xa, ya, xc, yc, xb, yb) Then
-            zh = za
-            zs = zc
-            midx = (xa + xb) / 2
-            midy = (ya + yb) / 2
-            If Abs(zh - cz) < 0.01 And Abs(zh - zs) > 0.01 And RadOn(midx, midy, cx, cy, r) Then
-                ConeSpanZ9 = zh - zs
-                Exit Function
+Private Sub decodificaObl(ByVal valore As Double, ByRef PRF As Double, ByRef corsa As Double)
+    Dim v As Double: v = valore - PRF_OBL
+    Dim k As Double: k = Int(v / 1000 + 0.0000001)
+    corsa = k / 100
+    PRF = v - k * 1000
+End Sub
+'----- distanza del punto C dalla retta A-B, vista dall'alto ------------------------------------------------------'
+Private Function fuoriRetta(xa, ya, xb, yb, xc, yc) As Double
+    Dim L As Double: L = Sqr((xb - xa) ^ 2 + (yb - ya) ^ 2)
+    If L < 0.000001 Then Exit Function
+    fuoriRetta = Abs((xb - xa) * (yc - ya) - (yb - ya) * (xc - xa)) / L
+End Function
+'----- un profilo si lavora dall'alto se sta sulla faccia superiore, o sul fondo di un profilo che lo contiene ------'
+'      e che a sua volta si lavora dall'alto (lamatura, fusto sotto una svasatura, tasca dentro una tasca)
+'      zInizio: da dove si deve cominciare a togliere materiale. Sotto una parete inclinata che non si lavora
+'      (svasatura, smusso: solo avviso) e' la cima della catena, perche' sopra il profilo il materiale c'e' ancora
+Private Function raggiungibile(ByRef p As path, ByRef pats As Paths, maxZ As Double, livello As Integer, ByRef zInizio As Double) As Boolean
+    Const Z_TOP As String = "LicomUKDMBGeoZLevelTop"
+    Const Z_BOTTOM As String = "LicomUKDMBGeoZLevelBottom"
+    If eq(p.Attribute(Z_TOP), maxZ, 0.01) Then
+        zInizio = p.Attribute(Z_TOP)
+        raggiungibile = True
+        Exit Function
+    End If
+    If livello > 10 Then Exit Function
+    Dim q As path, zq As Double
+    For Each q In pats
+        If q.length > 0 Then
+            If Not q.IsSame(p) Then
+                If eq(q.Attribute(Z_BOTTOM), p.Attribute(Z_TOP), 0.01) Then
+                    If p.TestInsidePath(q) = acamResultTRUE Then
+                        If raggiungibile(q, pats, maxZ, livello + 1, zq) Then
+                            If q.Attribute("obliquo") = 1 Then zInizio = zq Else zInizio = p.Attribute(Z_TOP)
+                            raggiungibile = True
+                            Exit Function
+                        End If
+                    End If
+                End If
             End If
         End If
-        If Abs(zb - zc) < 0.01 And ConeWall(xb, yb, xa, ya, xc, yc) Then
-            zh = zb
-            zs = za
-            midx = (xb + xc) / 2
-            midy = (yb + yc) / 2
-            If Abs(zh - cz) < 0.01 And Abs(zh - zs) > 0.01 And RadOn(midx, midy, cx, cy, r) Then
-                ConeSpanZ9 = zh - zs
-                Exit Function
-            End If
-        End If
-        If Abs(za - zc) < 0.01 And ConeWall(xa, ya, xb, yb, xc, yc) Then
-            zh = za
-            zs = zb
-            midx = (xa + xc) / 2
-            midy = (ya + yc) / 2
-            If Abs(zh - cz) < 0.01 And Abs(zh - zs) > 0.01 And RadOn(midx, midy, cx, cy, r) Then
-                ConeSpanZ9 = zh - zs
-                Exit Function
-            End If
-        End If
-    Next i
+    Next q
 End Function

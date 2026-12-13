@@ -1,3 +1,5 @@
 *.arb binary
 *.art binary
 src/** text eol=crlf
+prove/** text eol=crlf
+prove/pezzi/*.x_t -text

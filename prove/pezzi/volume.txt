@@ -1,0 +1,11 @@
+svasatura-passante volume_mm3=1078827.1 feature_malate=0
+svasatura-cieca volume_mm3=1079128.7 feature_malate=0
+svasature-concentriche volume_mm3=1076294.0 feature_malate=0
+lamatura volume_mm3=1077775.8 feature_malate=0
+tasca-a-gradini volume_mm3=1060914.8 feature_malate=0
+tasche-annidate volume_mm3=1000800.0 feature_malate=0
+tasca-con-isola volume_mm3=1003200.0 feature_malate=0
+foro-da-sotto volume_mm3=1079597.9 feature_malate=0
+svasatura-da-sotto volume_mm3=1079229.3 feature_malate=0
+tasca-due-isole volume_mm3=994800.0 feature_malate=0
+tasca-due-sottotasche volume_mm3=996800.0 feature_malate=0

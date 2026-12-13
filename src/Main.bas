@@ -6,6 +6,8 @@ Public INFO As INFORMAZIONI
 Public doFEATURES As Boolean
 Public doOPERAZIONI As Boolean
 Public CLEAN As Boolean
+' avvisi per l'operatore raccolti durante l'assegnazione (per esempio svasature non lavorate)
+Public AVVISI As String
 '-----------------------------------------------------------'
 
 Public Sub Run()
@@ -53,6 +55,9 @@ Public Sub Run()
   '----------- ESTRAZIONE FEATURES ----------------------------------'
   drw.ScreenUpdating = False
   Dim SOLID As SolidPart: Set SOLID = drw.SolidParts(1)
+  AVVISI = ""
+  'con piu' solidi EST lavora solo il primo: lo dico
+  If drw.SolidParts.Count > 1 Then AVVISI = "il disegno ha " & drw.SolidParts.Count & " solidi: EST lavora solo il primo" & vbNewLine
   If doFEATURES Then
     features.getFeatures SOLID, drw, INFO.FEATURE_info
   End If
@@ -73,5 +78,6 @@ error_handler:
 fine:
   drw.ScreenUpdating = True
   drw.Refresh
+  If AVVISI <> "" Then MsgBox AVVISI, vbExclamation, "EST"
 
 End Sub
