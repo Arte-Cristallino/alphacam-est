@@ -9,3 +9,10 @@ foro-da-sotto volume_mm3=1079597.9 feature_malate=0
 svasatura-da-sotto volume_mm3=1079229.3 feature_malate=0
 tasca-due-isole volume_mm3=994800.0 feature_malate=0
 tasca-due-sottotasche volume_mm3=996800.0 feature_malate=0
+lamatura-cieca volume_mm3=1078077.3 feature_malate=0
+foro-a-gradini volume_mm3=1075040.2 feature_malate=0
+foro-con-punta volume_mm3=1079356.6 feature_malate=0
+foro-in-tasca volume_mm3=1043597.9 feature_malate=0
+passante-in-tasca volume_mm3=1043396.8 feature_malate=0
+svasatura-in-tasca volume_mm3=1043128.7 feature_malate=0
+tre-livelli volume_mm3=1000397.9 feature_malate=0

@@ -1,9 +1,40 @@
-﻿== foro-da-sotto
+﻿== foro-a-gradini
+  OK: EST.api.Esegui -> tipo=laminato geometrie=4 operazioni=5
+  geo FORID8 cerchio D8.0 Z -8.0 > -18.0 centro 150.0 0.0
+  geo FORID20 cerchio D20.0 Z -3.0 > -8.0 centro 150.0 0.0
+  geo FORID35 cerchio D35.0 Z 0.0 > -3.0 centro 150.0 0.0
+  geo EST 4 el. 300.0x200.0 Z 0.0 > -18.0 centro 150.0 0.0
+  op 1 FR-16PND EST1 fondo -35.0 foro -35.0 cima 0.0 geometrie 1
+  op 2 FRE-16CO EST2 fondo -28.0 foro -28.0 cima 0.0 geometrie 1
+  op 3 8LANCIA FV fondo -24.0 foro -24.0 cima 0.0 geometrie 1
+  op 4 20 FV fondo -8.0 foro -8.0 cima 0.0 geometrie 1
+  op 5 35 FV fondo -3.0 foro -3.0 cima 0.0 geometrie 1
+  percorsi lavoro_mm 2201 rapidi_mm 191
+== foro-con-punta
+  OK: EST.api.Esegui -> tipo=laminato geometrie=2 operazioni=3
+  geo FORID8 cerchio D8.0 Z 0.0 > -12.0 centro 150.0 0.0
+  geo EST 4 el. 300.0x200.0 Z 0.0 > -18.0 centro 150.0 0.0
+  op 1 FR-16PND EST1 fondo -35.0 foro -35.0 cima 0.0 geometrie 1
+  op 2 FRE-16CO EST2 fondo -28.0 foro -28.0 cima 0.0 geometrie 1
+  op 3 8 FV fondo -12.0 foro -12.0 cima 0.0 geometrie 1
+  percorsi lavoro_mm 2201 rapidi_mm 191
+== foro-da-sotto
   OK: EST.api.Esegui -> tipo=laminato geometrie=1 operazioni=2
   geo EST 4 el. 300.0x200.0 Z 0.0 > -18.0 centro 150.0 0.0
   op 1 FR-16PND EST1 fondo -35.0 foro -35.0 cima 0.0 geometrie 1
   op 2 FRE-16CO EST2 fondo -28.0 foro -28.0 cima 0.0 geometrie 1
   percorsi lavoro_mm 2201 rapidi_mm 11
+== foro-in-tasca
+  OK: EST.api.Esegui -> tipo=laminato geometrie=3 operazioni=4
+  geo FORID8 cerchio D8.0 Z -6.0 > -14.0 centro 150.0 0.0
+  geo SVUOTA 4 el. 100.0x60.0 Z 0.0 > -6.0 centro 150.0 0.0
+  geo EST 4 el. 300.0x200.0 Z 0.0 > -18.0 centro 150.0 0.0
+  op 1 FR-16PND EST1 fondo -35.0 foro -35.0 cima 0.0 geometrie 1
+  op 2 FRE-16CO EST2 fondo -28.0 foro -28.0 cima 0.0 geometrie 1
+  op 3 FRE-8-DX SV1 fondo -6.0 foro -6.0 cima 0.0 geometrie 1
+  op 3 FRE-8-DX SV2 fondo -6.0 foro -6.0 cima 0.0 geometrie 1
+  op 4 8 FV fondo -14.0 foro -14.0 cima 0.0 geometrie 1
+  percorsi lavoro_mm 4900 rapidi_mm 294
 == lamatura
   OK: EST.api.Esegui -> tipo=laminato geometrie=3 operazioni=4
   geo FORID8 cerchio D8.0 Z -5.0 > -18.0 centro 150.0 0.0
@@ -14,6 +45,27 @@
   op 3 8LANCIA FV fondo -24.0 foro -24.0 cima 0.0 geometrie 1
   op 4 20 FV fondo -5.0 foro -5.0 cima 0.0 geometrie 1
   percorsi lavoro_mm 2201 rapidi_mm 191
+== lamatura-cieca
+  OK: EST.api.Esegui -> tipo=laminato geometrie=3 operazioni=4
+  geo FORID8 cerchio D8.0 Z -5.0 > -12.0 centro 150.0 0.0
+  geo FORID20 cerchio D20.0 Z 0.0 > -5.0 centro 150.0 0.0
+  geo EST 4 el. 300.0x200.0 Z 0.0 > -18.0 centro 150.0 0.0
+  op 1 FR-16PND EST1 fondo -35.0 foro -35.0 cima 0.0 geometrie 1
+  op 2 FRE-16CO EST2 fondo -28.0 foro -28.0 cima 0.0 geometrie 1
+  op 3 8 FV fondo -12.0 foro -12.0 cima 0.0 geometrie 1
+  op 4 20 FV fondo -5.0 foro -5.0 cima 0.0 geometrie 1
+  percorsi lavoro_mm 2201 rapidi_mm 191
+== passante-in-tasca
+  OK: EST.api.Esegui -> tipo=laminato geometrie=3 operazioni=4
+  geo FORID8 cerchio D8.0 Z -6.0 > -18.0 centro 150.0 0.0
+  geo EST 4 el. 300.0x200.0 Z 0.0 > -18.0 centro 150.0 0.0
+  geo SVUOTA 4 el. 100.0x60.0 Z 0.0 > -6.0 centro 150.0 0.0
+  op 1 FR-16PND EST1 fondo -35.0 foro -35.0 cima 0.0 geometrie 1
+  op 2 FRE-16CO EST2 fondo -28.0 foro -28.0 cima 0.0 geometrie 1
+  op 3 FRE-8-DX SV1 fondo -6.0 foro -6.0 cima 0.0 geometrie 1
+  op 3 FRE-8-DX SV2 fondo -6.0 foro -6.0 cima 0.0 geometrie 1
+  op 4 8LANCIA FV fondo -24.0 foro -24.0 cima 0.0 geometrie 1
+  percorsi lavoro_mm 4900 rapidi_mm 294
 == svasatura-cieca
   OK: EST.api.Esegui -> tipo=laminato geometrie=3 operazioni=4
   geo FORID8 cerchio D8.0 Z 0.0 > -12.0 centro 150.0 0.0
@@ -30,6 +82,19 @@
   op 1 FR-16PND EST1 fondo -35.0 foro -35.0 cima 0.0 geometrie 1
   op 2 FRE-16CO EST2 fondo -28.0 foro -28.0 cima 0.0 geometrie 1
   percorsi lavoro_mm 2201 rapidi_mm 11
+== svasatura-in-tasca
+  OK: EST.api.Esegui -> tipo=laminato geometrie=4 operazioni=5
+  geo FORID8 cerchio D8.0 Z -6.0 > -18.0 centro 150.0 0.0
+  geo SVASA cerchio D16.0 Z -6.0 > -10.0 centro 150.0 0.0
+  geo EST 4 el. 300.0x200.0 Z 0.0 > -18.0 centro 150.0 0.0
+  geo SVUOTA 4 el. 100.0x60.0 Z 0.0 > -6.0 centro 150.0 0.0
+  op 1 FR-16PND EST1 fondo -35.0 foro -35.0 cima 0.0 geometrie 1
+  op 2 FRE-16CO EST2 fondo -28.0 foro -28.0 cima 0.0 geometrie 1
+  op 3 FRE-8-DX SV1 fondo -6.0 foro -6.0 cima 0.0 geometrie 1
+  op 3 FRE-8-DX SV2 fondo -6.0 foro -6.0 cima 0.0 geometrie 1
+  op 4 8LANCIA FV fondo -24.0 foro -24.0 cima 0.0 geometrie 1
+  op 5 FRE-INCI SVASA fondo -14.0 foro -14.0 cima 0.0 geometrie 1
+  percorsi lavoro_mm 4900 rapidi_mm 294
 == svasatura-passante
   OK: EST.api.Esegui -> tipo=laminato geometrie=3 operazioni=4
   geo FORID8 cerchio D8.0 Z 0.0 > -18.0 centro 150.0 0.0
@@ -113,6 +178,20 @@
   op 3 FRE-8-DX SV1 fondo -10.0 foro -10.0 cima -4.0 geometrie 1
   op 3 FRE-8-DX SV2 fondo -10.0 foro -10.0 cima -4.0 geometrie 1
   percorsi lavoro_mm 10605 rapidi_mm 397
+== tre-livelli
+  OK: EST.api.Esegui -> tipo=laminato geometrie=4 operazioni=4
+  geo FORID8 cerchio D8.0 Z -10.0 > -18.0 centro 150.0 0.0
+  geo EST 4 el. 300.0x200.0 Z 0.0 > -18.0 centro 150.0 0.0
+  geo SVUOTA 4 el. 150.0x100.0 Z 0.0 > -4.0 centro 150.0 0.0
+  geo SVUOTA 4 el. 80.0x40.0 Z -4.0 > -10.0 centro 150.0 0.0
+  op 1 FR-16PND EST1 fondo -35.0 foro -35.0 cima 0.0 geometrie 1
+  op 2 FRE-16CO EST2 fondo -28.0 foro -28.0 cima 0.0 geometrie 1
+  op 3 FRE-8-DX SV1 fondo -4.0 foro -4.0 cima 0.0 geometrie 1
+  op 3 FRE-8-DX SV2 fondo -4.0 foro -4.0 cima 0.0 geometrie 1
+  op 3 FRE-8-DX SV1 fondo -10.0 foro -10.0 cima -4.0 geometrie 1
+  op 3 FRE-8-DX SV2 fondo -10.0 foro -10.0 cima -4.0 geometrie 1
+  op 4 8LANCIA FV fondo -24.0 foro -24.0 cima 0.0 geometrie 1
+  percorsi lavoro_mm 10605 rapidi_mm 413
 == Solid with features.ard
   OK: EST.api.Esegui -> tipo=laminato geometrie=11 operazioni=3
   geo SVUOTA cerchio D75.0 Z 0.0 > -10.0 centro 200.0 250.0

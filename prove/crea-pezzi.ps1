@@ -16,6 +16,10 @@ $Rotondi = [ordered]@{
     "svasature-concentriche" = @(@(0,0), @(15,0), @(10,5), @(4,10), @(4,18), @(0,18))
     "lamatura"               = @(@(0,0), @(10,0), @(10,5), @(4,5), @(4,18), @(0,18))
     "tasca-a-gradini"        = @(@(0,0), @(30,0), @(30,5), @(15,5), @(15,12), @(0,12))
+    "lamatura-cieca"         = @(@(0,0), @(10,0), @(10,5), @(4,5), @(4,12), @(0,12))
+    "foro-a-gradini"         = @(@(0,0), @(17.5,0), @(17.5,3), @(10,3), @(10,8), @(4,8), @(4,18), @(0,18))
+    # foro cieco D8 col fondo a punta di 118 gradi, come lo fa il comando Foro di Inventor
+    "foro-con-punta"         = @(@(0,0), @(4,0), @(4,12), @(0,14.403))
     # da sotto (profondita' 18 = faccia inferiore): EST non li deve lavorare dall'alto
     "foro-da-sotto"          = @(@(0,18), @(4,18), @(4,10), @(0,10))
     "svasatura-da-sotto"     = @(@(0,18), @(8,18), @(4,14), @(4,8), @(0,8))
@@ -27,6 +31,14 @@ $Rettangoli = [ordered]@{
     "tasca-con-isola"       = @(@("T", 120, 120, 6, 0, 0), @("U", 40, 40, 6, 0, 0))
     "tasca-due-isole"       = @(@("T", 160, 100, 6, 0, 0), @("U", 30, 30, 6, -40, 0), @("U", 30, 30, 6, 40, 0))
     "tasca-due-sottotasche" = @(@("T", 160, 100, 4, 0, 0), @("T", 40, 40, 10, -40, 0), @("T", 40, 40, 10, 40, 0))
+}
+# misti: prima le tasche rettangolari (R), poi la mezza sezione rotonda (S) sul loro fondo.
+# Una tasca sola va scritta ,@(...): @(@(...)) PowerShell lo appiattisce in un elenco di numeri
+$Misti = [ordered]@{
+    "foro-in-tasca"       = @{ R = ,@("T", 100, 60, 6, 0, 0); S = @(@(0,6), @(4,6), @(4,14), @(0,14)) }
+    "passante-in-tasca"   = @{ R = ,@("T", 100, 60, 6, 0, 0); S = @(@(0,6), @(4,6), @(4,18), @(0,18)) }
+    "svasatura-in-tasca"  = @{ R = ,@("T", 100, 60, 6, 0, 0); S = @(@(0,6), @(8,6), @(4,10), @(4,18), @(0,18)) }
+    "tre-livelli"         = @{ R = @(@("T", 150, 100, 4, 0, 0), @("T", 80, 40, 10, 0, 0)); S = @(@(0,10), @(4,10), @(4,18), @(0,18)) }
 }
 
 $inv = $null
@@ -77,30 +89,39 @@ try {
         Write-Output ([string]::Format([Globalization.CultureInfo]::InvariantCulture, "{0}: {1:0.0} mm3, feature malate {2}, {3}", $nome, $vol, $malate, $(if (Test-Path $f) { "x_t scritto" } else { "x_t MANCANTE" })))
     }
 
-    foreach ($nome in $Rotondi.Keys) {
-        if ($nome -notlike $Solo) { continue }
-        $doc = Pannello; $cd = $doc.ComponentDefinition
+    function Gira($doc, $sezione) {
+        $cd = $doc.ComponentDefinition
         $sk = $cd.Sketches.Add($cd.WorkPlanes.Item(2))   # XZ, passa per Y=0 come l'asse della feature
         $pt = @()
-        foreach ($q in $Rotondi[$nome]) { $pt += $sk.ModelToSketchSpace($tg.CreatePoint(($CENTRO_X + $q[0]) / $CM, 0, (-$q[1]) / $CM)) }
+        foreach ($q in $sezione) { $pt += $sk.ModelToSketchSpace($tg.CreatePoint(($CENTRO_X + $q[0]) / $CM, 0, (-$q[1]) / $CM)) }
         $linee = @(); $prima = $sk.SketchLines.AddByTwoPoints($pt[0], $pt[1]); $linee += $prima
         for ($k = 2; $k -lt $pt.Count; $k++) { $linee += $sk.SketchLines.AddByTwoPoints($linee[-1].EndSketchPoint, $pt[$k]) }
         $asse = $sk.SketchLines.AddByTwoPoints($linee[-1].EndSketchPoint, $prima.StartSketchPoint)
         $f = $cd.Features.RevolveFeatures.AddFull($sk.Profiles.AddForSolid(), $asse, $OP_CUT)
-        Salva $doc $nome
     }
 
-    foreach ($nome in $Rettangoli.Keys) {
-        if ($nome -notlike $Solo) { continue }
-        $doc = Pannello; $cd = $doc.ComponentDefinition
+    function Tasche($doc, $rettangoli) {
+        $cd = $doc.ComponentDefinition
         $piano = $cd.WorkPlanes.Item(3)   # XY a Z=0, il piano superiore
-        foreach ($t in $Rettangoli[$nome]) {
+        foreach ($t in $rettangoli) {
             $sk = $cd.Sketches.Add($piano)
             Rettangolo-Schizzo $sk $t[1] $t[2] $t[4] $t[5]
             $op = if ($t[0] -eq "U") { 20481 } else { $OP_CUT }
             $f = $cd.Features.ExtrudeFeatures.AddByDistanceExtent($sk.Profiles.AddForSolid(), $t[3] / $CM, $EXT_NEG, $op, $null)
         }
-        Salva $doc $nome
+    }
+
+    foreach ($nome in $Rotondi.Keys) {
+        if ($nome -notlike $Solo) { continue }
+        $doc = Pannello; Gira $doc $Rotondi[$nome]; Salva $doc $nome
+    }
+    foreach ($nome in $Rettangoli.Keys) {
+        if ($nome -notlike $Solo) { continue }
+        $doc = Pannello; Tasche $doc $Rettangoli[$nome]; Salva $doc $nome
+    }
+    foreach ($nome in $Misti.Keys) {
+        if ($nome -notlike $Solo) { continue }
+        $doc = Pannello; Tasche $doc $Misti[$nome].R; Gira $doc $Misti[$nome].S; Salva $doc $nome
     }
     Add-Content -Path (Join-Path $Uscita "volume.txt") -Value $volumi -Encoding ASCII
 } finally {
