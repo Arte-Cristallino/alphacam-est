@@ -176,8 +176,10 @@ Public Function unisciCerchi(ByRef drw As Drawing) As Long
     Const TOLL As Double = 0.05
     Const BUCO As Double = 0.1
     If drw.ToolPaths.Count > 0 Then Exit Function
-    Dim gruppi As Object: Set gruppi = CreateObject("Scripting.Dictionary")
-    Dim g As Path, e As Element, k As String, buono As Boolean
+    'gruppi: un elenco di pezzi per ogni cerchio (layer, centro e raggio confrontati con la tolleranza)
+    Dim gruppi As New Collection, ng As Long, q As Long
+    Dim gx() As Double, gy() As Double, gr() As Double, gl() As String
+    Dim g As Path, e As Element, buono As Boolean, i As Long
     Dim cx As Double, cy As Double, r As Double
     For Each g In drw.Geometries
         buono = False
@@ -195,15 +197,26 @@ Public Function unisciCerchi(ByRef drw As Drawing) As Long
             End If
         End If
         If buono Then
-            k = nomeLayer(g) & "|" & Format(cx, "0.00") & "|" & Format(cy, "0.00") & "|" & Format(r, "0.00")
-            If Not gruppi.Exists(k) Then gruppi.Add k, New Collection
-            gruppi(k).Add g
+            q = 0
+            For i = 1 To ng
+                If gl(i) = nomeLayer(g) And Abs(gx(i) - cx) <= TOLL And Abs(gy(i) - cy) <= TOLL And Abs(gr(i) - r) <= TOLL Then
+                    q = i
+                    Exit For
+                End If
+            Next i
+            If q = 0 Then
+                ng = ng + 1: q = ng
+                ReDim Preserve gx(1 To ng), gy(1 To ng), gr(1 To ng), gl(1 To ng)
+                gx(q) = cx: gy(q) = cy: gr(q) = r: gl(q) = nomeLayer(g)
+                gruppi.Add New Collection
+            End If
+            gruppi(q).Add g
         End If
     Next g
-    Dim kk As Variant, pezzi As Collection, n As Long, i As Long, j As Long, ok As Boolean
+    Dim pezzi As Collection, n As Long, j As Long, ok As Boolean
     Dim tollA As Double, tot As Double, t As Double, scarto As Double, nuovo As Path
-    For Each kk In gruppi.Keys
-        Set pezzi = gruppi(kk)
+    For q = 1 To ng
+        Set pezzi = gruppi(q)
         Set e = pezzi(1).Elements(1)
         cx = e.CenterXG: cy = e.CenterYG: r = e.Radius
         n = 0
@@ -252,7 +265,7 @@ Public Function unisciCerchi(ByRef drw As Drawing) As Long
             Next g
             unisciCerchi = unisciCerchi + 1
         End If
-    Next kk
+    Next q
 End Function
 'angolo in gradi da 0 a 360 del vettore (x, y)
 Private Function angoloDi(ByVal x As Double, ByVal y As Double) As Double
